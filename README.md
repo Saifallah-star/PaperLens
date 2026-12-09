@@ -55,3 +55,19 @@ PaperLens is evaluated across four quantitative and pedagogical dimensions:
 2. **Fine-Tuning & Quantization Ablations:** Benchmarking Base vs. QLoRA Fine-Tuned vs. 4-bit Quantized models on peak VRAM (GB), throughput (tokens/sec), end-to-end `ngrok` latency, and first-pass JSON schema compliance rate.
 3. **Socratic Calibration:** Progression of Pass 2 questions from factual recall to methodological critique (assumptions, experimental validity, limitations).
 4. **Comprehension Study:** Comparing student retention and limitation-spotting performance using PaperLens versus a standard one-shot paper summarizer.
+
+---
+
+## 6. References
+
+Keshav, S. (2007). How to Read a Paper. ACM SIGCOMM Computer Communication Review, 37(3), 83–84.
+
+Keshav, S., & Ganjali, Y. (2026). How to Read a Paper Using AI.
+
+---
+
+## 7. License
+
+This repository's source code, prompts, parser schemas, and evaluation scripts are licensed under the MIT License — see the LICENSE file for details.
+
+Note: Underlying open-weight base models and third-party datasets remain subject to their respective upstream licenses.
