@@ -4,7 +4,7 @@
 
 *Operationalizing **S. Keshav (2007) — How to Read a Paper** & **S. Keshav & Y. Ganjali (2026) — How to Read a Paper Using AI***
 
-<img src="branding/PaperLens.png" alt="PaperLens Logo" width="270" />
+<img src="https://github.com/user-attachments/assets/0780f56c-270e-41ea-b4f7-953aa627cf62" alt="PaperLens Logo" width="270" />
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-111111.svg)](https://www.python.org/)
