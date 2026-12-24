@@ -621,20 +621,48 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
           /^[\s\W]*(what the fuck|wtf|fuck|shit|damn|asdf|qwerty|lol|hi|hey|hello)[\s\W]*$/i.test(
             msg,
           );
+        const isCasualStart =
+          /^[\s\W]*(let'?s\s+go|lets\s+go|let'?s\s+start|start|begin|ready|ok|okay|go\s+ahead)[\s\W]*$/i.test(
+            msg,
+          );
+        const isNextSlice =
+          /\b(next\s+slice|next\s+part|next\s+section|move\s+on|move\s+to\s+the\s+next|continue|next\s+topic)\b/i.test(
+            lower,
+          );
         const isOverview =
           /\b(illustrate|walk me through|summarize|summary|overview|what is this paper|explain this paper|triage|pass\s*1)\b/i.test(
             lower,
-          );
+          ) ||
+          ((state.stage === 'uploaded' || state.stage === 'no_paper') && isCasualStart);
         const isSynth =
           /\b(synthesize|synthesis|pass\s*3|wrap\s*up|research nuggets?)\b/i.test(lower);
         const isSocratic =
-          /\b(test me|quiz me|ask me|socratic|pass\s*2|next section|question on)\b/i.test(
+          /\b(test me|quiz me|ask me|socratic|pass\s*2|next\s+section|next\s+slice|next\s+part|move\s+on|move\s+to\s+the\s+next|continue|next\s+topic|question on)\b/i.test(
             lower,
           );
         const isHint =
           /\b(hint|clue|stuck|what is|what does|define|clarify|softmax|d_k|help)\b|\?/i.test(
             lower,
           );
+
+        const paper = requirePaper(payload.paper_id);
+        const coreSections = paper.sections.filter(
+          (s) => !/^(title|abstract|acknowledg|references|appendix)/i.test(s),
+        );
+        const nextAfterLast = () => {
+          if (coreSections.length === 0) return paper.sections[0] ?? '1 Introduction';
+          if (state.last_section) {
+            const idx = paper.sections.findIndex(
+              (s) => s.toLowerCase() === state.last_section!.toLowerCase(),
+            );
+            if (idx >= 0) {
+              const coreSet = new Set(coreSections.map((s) => s.toLowerCase()));
+              const found = paper.sections.slice(idx + 1).find((s) => coreSet.has(s.toLowerCase()));
+              if (found) return found;
+            }
+          }
+          return coreSections[0];
+        };
 
         if (isProfanityOrJunk) {
           handlers.onMeta?.({
@@ -777,7 +805,11 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
             pass_type: 'pass2_question',
             is_hint: false,
           });
-          const sec = payload.preferred_section || '3.2.1 Scaled Dot-Product Attention';
+          const sec =
+            payload.preferred_section ||
+            (isNextSlice ? nextAfterLast() : null) ||
+            paper.sections.find((s) => lower.includes(s.toLowerCase())) ||
+            nextAfterLast();
           handlers.onStatus?.({ label: `Generating medium Socratic question for ${sec}...` });
           const q = await this.runPass2Question(
             {
@@ -789,6 +821,7 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
           );
           handlers.onCard?.({ cardType: 'pass2_question', payload: q });
           state.stage = 'awaiting_answer';
+          state.last_section = q.section_matched;
           state.pending_question = {
             question: q.output.question,
             section_query: q.section_matched,

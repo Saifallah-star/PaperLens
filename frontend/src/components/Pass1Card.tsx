@@ -4,6 +4,7 @@ import { useStudyUi } from '../store/StudyUiContext';
 import { useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 import type { AssistantPass1Message } from '../types/paperlens';
 import { PaperLensLogo } from './PaperLensLogo';
+import { MathText } from './MathText';
 import { MetricsMicroChip } from './MetricsMicroChip';
 
 export interface Pass1CardProps {
@@ -166,7 +167,7 @@ export function Pass1Card({ message }: Pass1CardProps) {
                         className="m-0 mb-2 text-[13px] leading-relaxed"
                         style={{ color: 'var(--text)' }}
                       >
-                        &ldquo;{entry.verbatim_quote}&rdquo;
+                        <MathText content={entry.verbatim_quote} inline />
                       </blockquote>
                     )}
                     <div className="flex items-center justify-between gap-2 text-[11px]">

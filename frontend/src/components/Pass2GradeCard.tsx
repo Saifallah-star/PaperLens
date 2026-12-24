@@ -1,7 +1,8 @@
-import { Check, Pin } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useStudyUi } from '../store/StudyUiContext';
 import type { AssistantPass2GradeMessage } from '../types/paperlens';
 import { clampAccuracyScore, getPass2GradeVerdict } from '../utils/pass2';
+import { MathText } from './MathText';
 import { MetricsMicroChip } from './MetricsMicroChip';
 
 export interface Pass2GradeCardProps {
@@ -26,68 +27,103 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
       ? 'Verified understanding'
       : verdict.label;
 
-  const evMeta = output.citation.verified
-    ? [
-        output.citation.page !== null ? `p. ${output.citation.page}` : null,
-        output.citation.section,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : 'Unverified excerpt';
+  const citationParts = [
+    output.citation.page !== null ? `p. ${output.citation.page}` : null,
+    output.citation.section,
+    !output.citation.verified ? 'Unverified excerpt' : null,
+  ].filter(Boolean);
+  const evMeta = citationParts.join(' · ') || 'Unverified excerpt';
 
+  // Exact updated Subframe Page 2 Misconception Detected card design
   if (isDistorted) {
     return (
       <article
         aria-label="Pass 2 Rubric Evaluation"
-        className="animate-fade-up w-full space-y-3 rounded-xl border p-4"
+        className="animate-fade-up flex w-full flex-col gap-3.5 rounded-[14px] border px-5 py-5"
         style={{
-          backgroundColor: 'var(--rust-tint)',
-          borderColor: 'var(--rust-border)',
+          backgroundColor: 'var(--surface)',
+          borderColor: 'var(--border)',
         }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[12.5px] font-bold" style={{ color: 'var(--rust)' }}>
+        <div className="flex w-full items-center justify-between gap-3">
+          <span
+            className="font-display text-[14px] font-bold leading-[20px]"
+            style={{ color: 'var(--text)' }}
+          >
             Misconception Detected
           </span>
-          <span className="font-mono text-[12px] font-bold" style={{ color: 'var(--rust)' }}>
-            {score} / 100 · Incorrect
-          </span>
+          <div
+            className="flex shrink-0 items-center rounded-[7px] border px-2.5 py-1"
+            style={{
+              backgroundColor: '#fceeeb',
+              borderColor: '#ecc9c2',
+            }}
+          >
+            <span
+              className="font-mono text-[11px] font-bold leading-[16px]"
+              style={{ color: '#a63d32' }}
+            >
+              {score} / 100 · Incorrect
+            </span>
+          </div>
         </div>
 
-        <p className="m-0 text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>
-          {output.verbatim_evidence}
-        </p>
+        <div
+          className="flex w-full flex-col gap-2 rounded-r-[10px] border-l-2 px-4 py-3"
+          style={{
+            backgroundColor: preferences.highlightExcerpts ? '#f5f0e6' : 'var(--bg)',
+            borderLeftColor: '#d6cfc2',
+          }}
+        >
+          <div className="text-[13px] leading-[21px]" style={{ color: 'var(--text)' }}>
+            <MathText content={output.verbatim_evidence} />
+          </div>
+        </div>
 
         {output.missing_points.length > 0 && (
-          <ul
-            className="m-0 list-disc space-y-1 pl-5 text-[12px]"
-            style={{ color: 'var(--rust)' }}
+          <div
+            className="flex w-full flex-col gap-1.5 border-t pt-3"
+            style={{ borderColor: '#ece8df' }}
           >
+            <span
+              className="text-[11px] font-semibold leading-[16px]"
+              style={{ color: 'var(--muted)' }}
+            >
+              Points to revisit
+            </span>
             {output.missing_points.map((pt, idx) => (
-              <li key={`${idx}-${pt.slice(0, 16)}`}>{pt}</li>
+              <div
+                key={`${idx}-${pt.slice(0, 16)}`}
+                className="flex gap-1.5 text-[13px] leading-[20px]"
+                style={{ color: 'var(--text)' }}
+              >
+                <span aria-hidden="true">•</span>
+                <MathText content={pt} inline />
+              </div>
             ))}
-          </ul>
+          </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
-          <span className="font-mono" style={{ color: 'var(--rust)' }}>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 pt-0.5">
+          <span
+            className="font-mono text-[11px] font-medium leading-[16px]"
+            style={{ color: 'var(--muted)' }}
+          >
             {evMeta}
           </span>
           <button
             type="button"
             onClick={() => onTogglePin(message.id)}
             title="Contains a flagged distortion — save only for review"
-            className="inline-flex items-center gap-1 font-medium opacity-70 hover:opacity-100"
-            style={{ color: 'var(--rust)' }}
+            className="inline-flex items-center gap-1 text-[11px] font-medium leading-[16px] hover:underline"
+            style={{ color: 'var(--forest)' }}
           >
             {isPinned ? (
               <>
                 <Check className="h-3 w-3" aria-hidden="true" /> Saved
               </>
             ) : (
-              <>
-                <Pin className="h-3 w-3" aria-hidden="true" /> Save anyway
-              </>
+              'Save anyway'
             )}
           </button>
         </div>
@@ -100,7 +136,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
   return (
     <article
       aria-label="Pass 2 Rubric Evaluation"
-      className="animate-fade-up w-full space-y-4 rounded-xl border p-5"
+      className="animate-fade-up w-full space-y-4 rounded-[14px] border p-5"
       style={{
         backgroundColor: 'var(--surface)',
         borderColor: 'var(--border)',
@@ -154,7 +190,9 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
         ) : (
           <ul className="m-0 list-disc space-y-1 pl-5">
             {output.missing_points.map((pt, idx) => (
-              <li key={`${idx}-${pt.slice(0, 16)}`}>{pt}</li>
+              <li key={`${idx}-${pt.slice(0, 16)}`}>
+                <MathText content={pt} inline />
+              </li>
             ))}
           </ul>
         )}
@@ -172,7 +210,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
           Original Paper Evidence
         </p>
         <blockquote className="m-0 text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>
-          &ldquo;{output.verbatim_evidence}&rdquo;
+          <MathText content={output.verbatim_evidence} inline />
         </blockquote>
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
           <span className="font-mono" style={{ color: 'var(--muted)' }}>

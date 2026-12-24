@@ -279,7 +279,13 @@ export type ChatMessage =
   | AssistantAgentMessage
   | SystemNoticeMessage;
 
-export type AgentStage = 'no_paper' | 'triaged' | 'reading' | 'awaiting_answer' | 'synthesized';
+export type AgentStage =
+  | 'no_paper'
+  | 'uploaded'
+  | 'triaged'
+  | 'reading'
+  | 'awaiting_answer'
+  | 'synthesized';
 
 export interface AgentPendingQuestionPayload {
   question: string;
@@ -289,6 +295,7 @@ export interface AgentPendingQuestionPayload {
 
 export interface AgentSessionStatePayload {
   stage: AgentStage;
+  last_section?: string | null;
   covered_sections: string[];
   pending_question: AgentPendingQuestionPayload | null;
   verified_notes: string[];
@@ -337,6 +344,7 @@ export interface StudyNotebook {
   pinnedNotes: PinnedNote[];
   messages: ChatMessage[];
   stage?: AgentStage;
+  lastSection?: string | null;
   coveredSections?: string[];
 }
 

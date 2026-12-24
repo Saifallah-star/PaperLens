@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   AssistantAgentMessage,
   Pass1Response,
@@ -6,24 +6,11 @@ import type {
   Pass2QuestionResponse,
   Pass3Response,
 } from '../types/paperlens';
+import { MathText } from './MathText';
 import { Pass1Card } from './Pass1Card';
 import { Pass2GradeCard } from './Pass2GradeCard';
 import { Pass2QuestionCard } from './Pass2QuestionCard';
 import { Pass3Card } from './Pass3Card';
-
-function renderInlineBold(text: string): ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={idx} className="font-semibold" style={{ color: 'var(--text)' }}>
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return part;
-  });
-}
 
 function StreamCaret() {
   return (
@@ -77,10 +64,10 @@ export function AgentMessageTurn({
   return (
     <div className="space-y-2.5 text-sm leading-relaxed" style={{ color: 'var(--text)' }}>
       {message.introText && (
-        <p className="m-0 whitespace-pre-wrap">
-          {renderInlineBold(message.introText)}
+        <div className="whitespace-pre-wrap">
+          <MathText content={message.introText} inline />
           {showIntroCaret && <StreamCaret />}
-        </p>
+        </div>
       )}
 
       {message.statusLabel && (
@@ -175,18 +162,18 @@ export function AgentMessageTurn({
               Grounded hint · not a verbatim card
             </p>
           )}
-          <p className="m-0 whitespace-pre-wrap">
-            {renderInlineBold(message.proseText)}
+          <div className="whitespace-pre-wrap">
+            <MathText content={message.proseText} inline />
             {showProseCaret && <StreamCaret />}
-          </p>
+          </div>
         </div>
       )}
 
       {message.nextStepText && (
-        <p className="m-0 whitespace-pre-wrap">
-          {renderInlineBold(message.nextStepText)}
+        <div className="whitespace-pre-wrap">
+          <MathText content={message.nextStepText} inline />
           {showNextCaret && <StreamCaret />}
-        </p>
+        </div>
       )}
 
       {message.suggestionChips && message.suggestionChips.length > 0 && (
