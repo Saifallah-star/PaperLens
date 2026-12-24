@@ -9,9 +9,14 @@ import {
 export interface PaperPickerPanelProps {
   variant?: 'spacious' | 'compact';
   idPrefix: string;
+  onAttached?: () => void;
 }
 
-export function PaperPickerPanel({ variant = 'spacious', idPrefix }: PaperPickerPanelProps) {
+export function PaperPickerPanel({
+  variant = 'spacious',
+  idPrefix,
+  onAttached,
+}: PaperPickerPanelProps) {
   const {
     settings,
     healthStatus,
@@ -37,7 +42,7 @@ export function PaperPickerPanel({ variant = 'spacious', idPrefix }: PaperPicker
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const files = event.target.files;
     if (files && files.length > 0) {
-      void uploadPaperFiles(files);
+      void uploadPaperFiles(files).then(() => onAttached?.());
     }
     // Reset value so uploading the same filename again triggers onChange
     event.target.value = '';

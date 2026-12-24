@@ -1,178 +1,201 @@
-import { FlaskConical, Plug, Sparkles } from 'lucide-react';
+import { useId, useRef, useState, type DragEvent } from 'react';
 import {
   useSettingsConnection,
   useUiShell,
   useWorkspaceNotebooks,
 } from '../store/useWorkspaceStore';
-import { PaperPickerPanel } from './PaperPickerPanel';
+import { useStudyUi } from '../store/StudyUiContext';
 
-const THREE_PASS_STEPS = [
+const THREE_STAGE_ITEMS = [
   {
     stage: 'Stage 1',
-    pass: 'Overview',
-    detail: 'Background concepts, main claims paired with exact quotes, and a concise Five Cs snapshot.',
+    title: 'Overview',
+    description:
+      'Background concepts, main claims paired with exact quotes, and a concise Five Cs snapshot.',
   },
   {
     stage: 'Stage 2',
-    pass: 'Guided Q&A',
-    detail: 'Section-by-section questions with hints, clear feedback, and original paper evidence.',
+    title: 'Guided Q&A',
+    description:
+      'Section-by-section questions with hints, clear feedback, and original paper evidence.',
   },
   {
     stage: 'Stage 3',
-    pass: 'Study Notes',
-    detail: 'Verified takeaways, open questions to investigate next, and opposing viewpoints.',
+    title: 'Study Notes',
+    description:
+      'Verified takeaways, open questions to investigate next, and opposing viewpoints.',
   },
 ] as const;
 
 export function EmptyWorkspaceState() {
   const { settings, setDemoMode } = useSettingsConnection();
-  const { openSettingsModal, setRightDrawerOpen } = useUiShell();
-  const { activeNotebook, inFlight } = useWorkspaceNotebooks();
+  const { openSettingsModal } = useUiShell();
+  const { activeNotebook, inFlight, uploadPaperFiles } = useWorkspaceNotebooks();
+  const { openPaperLibrary } = useStudyUi();
 
+  const fileInputId = useId();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isDragActive, setIsDragActive] = useState(false);
+
+  const isLocked = inFlight !== null;
   const isUnconfigured = !settings.demoMode && settings.baseUrl.trim() === '';
   const hasAttachedPaper = Boolean(activeNotebook.paperId);
-  const isLocked = inFlight !== null;
+
+  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = event.target.files;
+    if (files && files.length > 0) {
+      void uploadPaperFiles(files);
+    }
+    event.target.value = '';
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDragActive(false);
+    if (isLocked) return;
+    if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+      void uploadPaperFiles(event.dataTransfer.files);
+    }
+  }
+
+  if (hasAttachedPaper) {
+    return (
+      <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+        <p className="m-0 text-xs font-medium" style={{ color: 'var(--forest)' }}>
+          {settings.demoMode ? 'Demo paper attached' : 'Paper attached'}
+        </p>
+        <h2
+          className="font-display mt-2 mb-0 text-[24px] font-bold tracking-tight"
+          style={{ color: 'var(--text)' }}
+        >
+          {activeNotebook.filename}
+        </h2>
+        <p className="mt-2 mb-0 font-mono text-xs" style={{ color: 'var(--muted)' }}>
+          {activeNotebook.paperId}
+          {activeNotebook.numChunks !== null ? ` · ${activeNotebook.numChunks} chunks` : ''}
+          {activeNotebook.sections.length > 0 ? ` · ${activeNotebook.sections.length} sections` : ''}
+        </p>
+        <p className="mt-4 mb-0 max-w-md text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
+          Ask below to map the paper with an Overview, jump into Guided Q&amp;A, or build Study Notes.
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6">
-      <div className="mb-7 max-w-lg text-center">
+    <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center justify-center px-6 py-12">
+      <div className="flex flex-col items-center text-center">
         <h2
-          className="m-0 text-2xl font-bold tracking-tight sm:text-[28px]"
+          className="font-display m-0 text-[28px] font-bold leading-tight tracking-[-0.02em] sm:text-[32px]"
           style={{ color: 'var(--text)' }}
         >
           Read deeply before you summarize
         </h2>
-        <p className="mt-2.5 mb-0 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-          Upload any research paper to work through three focused stages: map the big picture,
-          test your understanding, and keep source-backed study notes.
+        <p
+          className="mt-3 mb-0 max-w-[500px] text-[14px] leading-[22px]"
+          style={{ color: 'var(--muted)' }}
+        >
+          Upload any research paper to work through three focused stages: map the big picture, test
+          your understanding, and keep source-backed study notes.
         </p>
       </div>
 
-      {/* Cold-start unconfigured backend setup bar */}
-      {isUnconfigured && (
-        <section
-          aria-label="Backend setup prompt"
-          className="paperlens-floating-shadow mb-6 w-full rounded-2xl border p-5"
-          style={{
-            backgroundColor: 'var(--surface)',
-            borderColor: 'var(--border)',
-          }}
-        >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="m-0 text-sm font-semibold" style={{ color: 'var(--text)' }}>
-                Connect your Colab backend or explore offline
-              </h2>
-              <p className="mt-1 mb-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-                Point PaperLens at your live Colab <span className="font-mono">ngrok</span> HTTPS
-                URL, or start immediately in isolated Demo Mode with sample papers.
-              </p>
-            </div>
-
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => openSettingsModal()}
-                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition-colors"
-                style={{ backgroundColor: 'var(--forest)' }}
-              >
-                <Plug className="h-3.5 w-3.5" aria-hidden="true" />
-                Connect Colab Backend
-              </button>
-              <button
-                type="button"
-                disabled={isLocked}
-                onClick={() => setDemoMode(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors hover:bg-black/[0.02] disabled:opacity-45"
-                style={{
-                  backgroundColor: 'var(--surface)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text)',
-                }}
-              >
-                <FlaskConical
-                  className="h-3.5 w-3.5"
-                  style={{ color: 'var(--oak)' }}
-                  aria-hidden="true"
-                />
-                Try Offline Demo Mode
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Primary paper attachment / ready overview card */}
-      <section
-        aria-label="Paper workspace overview"
-        className="w-full rounded-2xl border p-6"
+      {/* Exact Subframe 04 dashed warm dropzone */}
+      <div
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (!isLocked) setIsDragActive(true);
+        }}
+        onDragLeave={() => setIsDragActive(false)}
+        onDrop={handleDrop}
+        className="mt-8 flex w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-12 text-center transition-colors"
         style={{
-          backgroundColor: 'var(--surface)',
-          borderColor: 'var(--border)',
+          backgroundColor: isDragActive ? 'var(--forest-tint)' : 'var(--dropzone-bg)',
+          borderColor: isDragActive ? 'var(--forest)' : 'var(--border-dashed)',
         }}
       >
-        {hasAttachedPaper ? (
-          <div className="flex flex-col items-center gap-2 text-center">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
-              style={{
-                backgroundColor: 'var(--forest-tint)',
-                color: 'var(--forest-dark)',
-              }}
-            >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              {settings.demoMode ? 'Demo Paper Ready' : 'Paper Attached'}
-            </span>
-            <p className="mt-1 mb-0 text-base font-semibold" style={{ color: 'var(--text)' }}>
-              {activeNotebook.filename}
-            </p>
-            <p className="m-0 font-mono text-xs" style={{ color: 'var(--muted)' }}>
-              {activeNotebook.paperId}
-              {activeNotebook.numChunks !== null ? ` · ${activeNotebook.numChunks} chunks` : ''}
-              {activeNotebook.sections.length > 0
-                ? ` · ${activeNotebook.sections.length} sections`
-                : ''}
-            </p>
-            <p
-              className="mt-2 mb-0 max-w-md text-xs leading-relaxed"
-              style={{ color: 'var(--muted)' }}
-            >
-              This study notebook is bound to your paper. Inspect sections or switch papers from the
-              Sources &amp; Notes drawer, or begin Pass 1 triage below.
-            </p>
+        <input
+          ref={fileInputRef}
+          id={fileInputId}
+          type="file"
+          accept=".pdf,application/pdf"
+          className="hidden"
+          onChange={handleFileChange}
+          disabled={isLocked}
+        />
+        <p className="m-0 text-[15px] font-semibold" style={{ color: 'var(--text)' }}>
+          Drop a PDF here or browse your computer
+        </p>
+        <p className="mt-1.5 mb-0 text-[12px]" style={{ color: 'var(--muted)' }}>
+          Supports single- and two-column research papers up to 50 MB
+        </p>
+        <button
+          type="button"
+          disabled={isLocked}
+          onClick={() => fileInputRef.current?.click()}
+          className="mt-5 inline-flex items-center justify-center rounded-[9px] px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#36715E] disabled:opacity-50"
+          style={{ backgroundColor: 'var(--forest)' }}
+        >
+          Choose PDF
+        </button>
+      </div>
+
+      {/* Discreet single-line links for Library / Demo / Backend (zero visual clutter) */}
+      <div
+        className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs"
+        style={{ color: 'var(--muted)' }}
+      >
+        <button
+          type="button"
+          onClick={openPaperLibrary}
+          className="font-medium transition-colors hover:underline"
+          style={{ color: 'var(--forest)' }}
+        >
+          Open Paper Library
+        </button>
+        {isUnconfigured && (
+          <>
+            <span aria-hidden="true">·</span>
             <button
               type="button"
-              onClick={() => setRightDrawerOpen(true)}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors hover:bg-black/[0.02]"
-              style={{
-                backgroundColor: 'var(--sidebar-bg)',
-                borderColor: 'var(--border)',
-                color: 'var(--text)',
-              }}
+              disabled={isLocked}
+              onClick={() => setDemoMode(true)}
+              className="font-medium transition-colors hover:underline disabled:opacity-50"
+              style={{ color: 'var(--text)' }}
             >
-              Open Sources &amp; Sections
+              Try Demo Mode
             </button>
-          </div>
-        ) : (
-          <PaperPickerPanel variant="spacious" idPrefix="empty" />
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => openSettingsModal()}
+              className="font-medium transition-colors hover:underline"
+              style={{ color: 'var(--muted)' }}
+            >
+              Connect Backend
+            </button>
+          </>
         )}
-      </section>
+      </div>
 
-      {/* Brief Three-Stage caption matching Subframe redesign */}
+      {/* Exact Subframe 04 unboxed 3-column Stage row */}
       <div
-        className="mt-7 grid w-full grid-cols-1 gap-5 border-t pt-5 sm:grid-cols-3"
+        className="mt-10 grid w-full grid-cols-1 gap-6 border-t pt-6 sm:grid-cols-3"
         style={{ borderColor: 'var(--border)' }}
       >
-        {THREE_PASS_STEPS.map((step) => (
-          <div key={step.stage} className="space-y-1">
-            <p className="m-0 text-[11px] font-medium" style={{ color: 'var(--muted)' }}>
-              {step.stage}
-            </p>
-            <p className="m-0 text-sm font-semibold" style={{ color: 'var(--text)' }}>
-              {step.pass}
-            </p>
-            <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-              {step.detail}
+        {THREE_STAGE_ITEMS.map((item) => (
+          <div key={item.stage} className="flex flex-col items-start gap-1">
+            <span className="text-[11px] font-medium" style={{ color: 'var(--muted)' }}>
+              {item.stage}
+            </span>
+            <span
+              className="font-display text-[14px] font-bold"
+              style={{ color: 'var(--text)' }}
+            >
+              {item.title}
+            </span>
+            <p className="m-0 text-[12px] leading-[18px]" style={{ color: 'var(--muted)' }}>
+              {item.description}
             </p>
           </div>
         ))}

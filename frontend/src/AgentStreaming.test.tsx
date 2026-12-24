@@ -74,7 +74,7 @@ describe('Hybrid Agent Orchestrator & SSE Streaming', () => {
     const user = userEvent.setup();
     render(<App fetchImpl={vi.fn<typeof fetch>()} demoDelayMs={0} />);
 
-    await user.click(screen.getByRole('button', { name: /Try Offline Demo Mode/i }));
+    await user.click(screen.getByRole('button', { name: /Try Demo Mode/i }));
     await waitFor(() => {
       expect(screen.getByRole('textbox', { name: /Ask PaperLens coach/i })).toBeInTheDocument();
     });
@@ -98,7 +98,7 @@ describe('Hybrid Agent Orchestrator & SSE Streaming', () => {
       screen.getByRole('button', { name: /Test me on 3\.2\.1 Scaled Dot-Product Attention/i }),
     );
     await waitFor(() => {
-      expect(screen.getByText(/Pass 2 · Socratic Examiner/i)).toBeInTheDocument();
+      expect(screen.getByText(/Guided Question ·/i)).toBeInTheDocument();
     });
 
     // 3. Escape hatch hint during active Pass 2 question (must NOT be graded as distorted)

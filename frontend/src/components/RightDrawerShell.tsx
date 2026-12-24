@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, Compass, Info, X } from 'lucide-react';
+import { Download, FileJson, FileText, X } from 'lucide-react';
 import { useUiShell, useWorkspaceNotebooks } from '../store/useWorkspaceStore';
+import {
+  exportNotebookToJson,
+  exportNotebookToMarkdown,
+  isNotebookExportable,
+  sanitizeExportSlug,
+  triggerFileDownload,
+} from '../utils/exportUtils';
 import { PaperPickerPanel } from './PaperPickerPanel';
 import { PinnedNotesSection } from './PinnedNotesSection';
+
+type DrawerTab = 'passages' | 'five_cs' | 'notes' | 'export';
 
 export interface RightDrawerShellProps {
   onSelectSection?: (sectionQuery: string) => void;
 }
 
-export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
+export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}) {
   const { isDesktop, settingsModalOpen, setRightDrawerOpen } = useUiShell();
   const {
     activeNotebook,
@@ -17,12 +26,12 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
     pendingDeleteChatId,
     pendingPaperReplacement,
     pendingSectionSwitch,
-    selectSectionForPass2,
+    sendAgentMessage,
   } = useWorkspaceNotebooks();
 
-  const [manualSectionInput, setManualSectionInput] = useState('');
-  const isLocked = inFlight !== null;
+  const [activeTab, setActiveTab] = useState<DrawerTab>('passages');
 
+  const isLocked = inFlight !== null;
   const anyModalOpen =
     settingsModalOpen ||
     pendingDeleteChatId !== null ||
@@ -30,14 +39,9 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
     pendingSectionSwitch !== null;
 
   useEffect(() => {
-    setManualSectionInput('');
-  }, [activeNotebook.id, activeNotebook.paperId]);
-
-  useEffect(() => {
     if (!rightDrawerOpen || isDesktop || anyModalOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        event.preventDefault();
         setRightDrawerOpen(false);
       }
     };
@@ -49,220 +53,286 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
     return null;
   }
 
-  function handleSectionSelect(sectionQuery: string) {
+  // Locate latest Five Cs snapshot from either direct pass1 or agent pass1 message
+  let latestFiveCs: {
+    category: string;
+    context: string;
+    correctness: string;
+    contributions: string;
+    clarity: string;
+  } | null = null;
+  for (let i = activeNotebook.messages.length - 1; i >= 0; i--) {
+    const m = activeNotebook.messages[i];
+    if (m.kind === 'assistant_pass1') {
+      latestFiveCs = m.output.five_cs_draft;
+      break;
+    }
+    if (m.kind === 'assistant_agent' && m.cardType === 'pass1' && m.cardPayload && 'output' in m.cardPayload) {
+      const out = m.cardPayload.output as { five_cs_draft?: typeof latestFiveCs };
+      if (out.five_cs_draft) {
+        latestFiveCs = out.five_cs_draft;
+        break;
+      }
+    }
+  }
+
+  const canExport = isNotebookExportable(activeNotebook);
+
+  const handleSectionClick = (sec: string) => {
     if (isLocked) return;
-    const trimmed = sectionQuery.trim();
-    if (!trimmed) return;
     if (onSelectSection) {
-      onSelectSection(trimmed);
-    } else {
-      selectSectionForPass2(trimmed);
+      onSelectSection(sec);
+      return;
     }
-    if (!isDesktop) {
-      setRightDrawerOpen(false);
-    }
-  }
+    void sendAgentMessage(`Test me on ${sec}`);
+  };
 
-  function handleManualSectionSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    if (isLocked) return;
-    const trimmed = manualSectionInput.trim();
-    if (!trimmed) return;
-    handleSectionSelect(trimmed);
-    setManualSectionInput('');
-  }
-
-  const content = (
+  const drawerContent = (
     <div
-      className="flex h-full w-[300px] flex-col border-l"
+      className="flex h-full w-[320px] flex-col border-l"
       style={{
         backgroundColor: 'var(--surface)',
         borderColor: 'var(--border)',
       }}
     >
+      {/* Header matching Subframe 03 */}
       <div
         className="flex h-14 shrink-0 items-center justify-between border-b px-4"
         style={{ borderColor: 'var(--border)' }}
       >
-        <span className="inline-flex items-center gap-2 text-sm font-semibold">
-          <BookOpen className="h-4 w-4" style={{ color: 'var(--forest)' }} aria-hidden="true" />
-          Sources &amp; Study Notes
-        </span>
+        <h2 className="font-display m-0 text-[14px] font-bold" style={{ color: 'var(--text)' }}>
+          Sources &amp; Notes
+        </h2>
         <button
           type="button"
           onClick={() => setRightDrawerOpen(false)}
-          aria-label="Close Sources and Study Notes drawer"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+          aria-label="Close Sources & Notes"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#F5F3EE]"
           style={{ color: 'var(--muted)' }}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
-        {/* Active Paper Metadata */}
-        <section aria-label="Active paper details">
-          <h2
-            className="m-0 text-[11px] font-semibold tracking-wider uppercase"
-            style={{ color: 'var(--muted)' }}
-          >
-            Active Paper
-          </h2>
-          {activeNotebook.paperId ? (
-            <div
-              className="mt-2 rounded-xl border p-3"
+      {/* Sub-tabs matching Subframe 03 (Passages / Five Cs / Notes / Export) */}
+      <div
+        className="flex shrink-0 items-center gap-4 border-b px-4"
+        style={{ borderColor: 'var(--border)' }}
+      >
+        {(
+          [
+            { id: 'passages', label: `Passages (${activeNotebook.sections.length})` },
+            { id: 'five_cs', label: 'Five Cs' },
+            { id: 'notes', label: `Notes (${activeNotebook.pinnedNotes.length})` },
+            { id: 'export', label: 'Export' },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className="relative py-2.5 text-[12px] font-semibold transition-colors"
               style={{
-                backgroundColor: 'var(--sidebar-bg)',
-                borderColor: 'var(--border)',
+                color: active ? 'var(--forest)' : 'var(--muted)',
               }}
             >
-              <p className="m-0 break-words text-sm font-medium" style={{ color: 'var(--text)' }}>
-                {activeNotebook.filename ?? activeNotebook.paperId}
-              </p>
-              <p className="mt-1 mb-0 break-all font-mono text-[11px]" style={{ color: 'var(--muted)' }}>
-                {activeNotebook.paperId}
-                {activeNotebook.numChunks !== null ? ` · ${activeNotebook.numChunks} chunks` : ''}
-              </p>
-            </div>
-          ) : (
-            <p className="mt-2 mb-0 text-xs" style={{ color: 'var(--muted)' }}>
-              No paper attached to this notebook yet.
-            </p>
-          )}
-        </section>
+              {tab.label}
+              {active && (
+                <span
+                  className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full"
+                  style={{ backgroundColor: 'var(--forest)' }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
 
-        {/* Section Navigator (cached sections vs uncached manual query fallback) */}
-        {activeNotebook.paperId && (
-          <section aria-label="Section navigator">
-            <h2
-              className="m-0 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase"
-              style={{ color: 'var(--muted)' }}
-            >
-              <Compass className="h-3.5 w-3.5" style={{ color: 'var(--forest)' }} aria-hidden="true" />
-              Section Navigator
-            </h2>
-
-            {activeNotebook.sections.length > 0 ? (
-              <ul className="mt-2 mb-0 list-none space-y-1 p-0">
-                {activeNotebook.sections.map((section) => (
-                  <li key={section}>
-                    <button
-                      type="button"
-                      disabled={isLocked}
-                      onClick={() => handleSectionSelect(section)}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left font-mono text-xs transition-colors hover:bg-black/[0.02] disabled:opacity-50"
-                      style={{
-                        backgroundColor: 'var(--bg)',
-                        borderColor: 'var(--border)',
-                        color: 'var(--text)',
-                      }}
-                    >
-                      <span className="truncate">{section}</span>
-                      <ArrowRight
-                        className="h-3 w-3 shrink-0"
-                        style={{ color: 'var(--muted)' }}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </li>
+      {/* Scrollable tab body */}
+      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        {activeTab === 'passages' && (
+          <>
+            {!activeNotebook.paperId ? (
+              <PaperPickerPanel variant="compact" idPrefix="drawer" />
+            ) : activeNotebook.sections.length > 0 ? (
+              <div className="space-y-2.5">
+                {activeNotebook.sections.map((section, idx) => (
+                  <button
+                    key={section}
+                    type="button"
+                    disabled={isLocked}
+                    onClick={() => handleSectionClick(section)}
+                    className="w-full rounded-xl border p-3 text-left transition-colors hover:bg-[#FAF9F6] disabled:opacity-50"
+                    style={{
+                      backgroundColor: 'var(--bg)',
+                      borderColor: 'var(--border)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="font-mono text-[11px] font-medium"
+                        style={{ color: 'var(--text)' }}
+                      >
+                        {section}
+                      </span>
+                      <span
+                        className="text-[10px] font-medium"
+                        style={{ color: idx === 0 ? 'var(--forest)' : 'var(--muted)' }}
+                      >
+                        {idx === 0 ? 'Primary' : 'Quiz'}
+                      </span>
+                    </div>
+                  </button>
                 ))}
-              </ul>
+              </div>
             ) : (
+              <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+                Section metadata was not cached locally for this indexed paper. Ask about any
+                section number or name directly in the composer (for example, “Test me on 3.2.1”).
+              </p>
+            )}
+          </>
+        )}
+
+        {activeTab === 'five_cs' && (
+          <>
+            {latestFiveCs ? (
               <div
-                className="mt-2 space-y-2.5 rounded-xl border p-3"
+                className="overflow-hidden rounded-xl border"
                 style={{
-                  backgroundColor: 'var(--bg)',
+                  backgroundColor: 'var(--surface)',
                   borderColor: 'var(--border)',
                 }}
               >
-                <p className="m-0 flex items-start gap-1.5 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-                  <Info
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                    style={{ color: 'var(--oak)' }}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Section headings weren&apos;t cached locally for this indexed paper. Enter a
-                    section keyword or number (e.g.{' '}
-                    <span className="font-mono">3.2.1</span>,{' '}
-                    <span className="font-mono">Introduction</span>,{' '}
-                    <span className="font-mono">abstract</span>) to query in Pass 2.
-                  </span>
+                {(
+                  [
+                    ['Category', latestFiveCs.category],
+                    ['Context', latestFiveCs.context],
+                    ['Correctness', latestFiveCs.correctness],
+                    ['Contributions', latestFiveCs.contributions],
+                    ['Clarity', latestFiveCs.clarity],
+                  ] as const
+                ).map(([label, val], idx) => (
+                  <div
+                    key={label}
+                    className={`space-y-1 p-3 text-xs ${idx > 0 ? 'border-t' : ''}`}
+                    style={{ borderColor: 'var(--border)' }}
+                  >
+                    <p className="m-0 font-semibold" style={{ color: 'var(--muted)' }}>
+                      {label}
+                    </p>
+                    <p className="m-0 leading-relaxed" style={{ color: 'var(--text)' }}>
+                      {val}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+                  No Five Cs snapshot yet for this notebook.
                 </p>
-
-                <form onSubmit={handleManualSectionSubmit} className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={manualSectionInput}
-                    disabled={isLocked}
-                    onChange={(event) => setManualSectionInput(event.target.value)}
-                    aria-label="Manual section query"
-                    placeholder="e.g. 3.2.1, Introduction, abstract"
-                    className="min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 font-mono text-xs disabled:opacity-50"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border)',
-                      color: 'var(--text)',
-                    }}
-                  />
+                {activeNotebook.paperId && (
                   <button
-                    type="submit"
-                    disabled={isLocked || manualSectionInput.trim().length === 0}
-                    className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-45"
+                    type="button"
+                    disabled={isLocked}
+                    onClick={() => void sendAgentMessage('Illustrate this paper')}
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                     style={{ backgroundColor: 'var(--forest)' }}
                   >
-                    Use
+                    Generate Overview
                   </button>
-                </form>
+                )}
               </div>
             )}
-          </section>
+          </>
         )}
 
-        {/* Pinned Verified Notes (Pass 2 -> Pass 3 bridge) */}
-        <PinnedNotesSection
-          onAfterSendToPass3={() => {
-            if (!isDesktop) {
-              setRightDrawerOpen(false);
-            }
-          }}
-        />
+        {activeTab === 'notes' && <PinnedNotesSection />}
 
-        {/* Replace / Attach Paper controls */}
-        <section aria-label="Attach or replace paper">
-          <h2
-            className="m-0 mb-2 text-[11px] font-semibold tracking-wider uppercase"
-            style={{ color: 'var(--muted)' }}
-          >
-            {activeNotebook.paperId ? 'Replace Paper' : 'Attach Paper'}
-          </h2>
-          <PaperPickerPanel variant="compact" idPrefix="drawer" />
-        </section>
+        {activeTab === 'export' && (
+          <div className="space-y-3">
+            <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+              Download your complete study notebook including Overview claims, Guided Q&amp;A
+              grades, verified notes, and Study Notes.
+            </p>
+            <button
+              type="button"
+              disabled={!canExport}
+              onClick={() => {
+                const slug = sanitizeExportSlug(activeNotebook.title);
+                triggerFileDownload(
+                  `${slug}.md`,
+                  exportNotebookToMarkdown(activeNotebook),
+                  'text/markdown;charset=utf-8',
+                );
+              }}
+              className="flex w-full items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors hover:bg-[#FAF9F6] disabled:opacity-45"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border)',
+                color: 'var(--text)',
+              }}
+            >
+              <FileText className="h-4 w-4" style={{ color: 'var(--forest)' }} aria-hidden="true" />
+              Export Markdown (.md)
+            </button>
+            <button
+              type="button"
+              disabled={!canExport}
+              onClick={() => {
+                const slug = sanitizeExportSlug(activeNotebook.title);
+                triggerFileDownload(
+                  `${slug}.json`,
+                  exportNotebookToJson(activeNotebook),
+                  'application/json;charset=utf-8',
+                );
+              }}
+              className="flex w-full items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors hover:bg-[#FAF9F6] disabled:opacity-45"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border)',
+                color: 'var(--text)',
+              }}
+            >
+              <FileJson className="h-4 w-4" style={{ color: 'var(--oak)' }} aria-hidden="true" />
+              Export JSON (.json)
+            </button>
+
+            <div className="border-t pt-3" style={{ borderColor: 'var(--border)' }}>
+              <p
+                className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold"
+                style={{ color: 'var(--muted)' }}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Replace or attach paper
+              </p>
+              <PaperPickerPanel variant="compact" idPrefix="drawer-replace" />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 
   if (isDesktop) {
-    return (
-      <aside aria-label="Sources and study notes" className="shrink-0">
-        {content}
-      </aside>
-    );
+    return <aside aria-label="Sources and Study Notes drawer">{drawerContent}</aside>;
   }
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
       <div
-        data-testid="right-drawer-backdrop"
         className="fixed inset-0 bg-black/25 backdrop-blur-[1px]"
         aria-hidden="true"
         onClick={() => setRightDrawerOpen(false)}
       />
       <aside
-        aria-label="Sources and study notes drawer"
+        aria-label="Sources and Study Notes sheet"
         className="paperlens-floating-shadow relative z-10 h-full"
       >
-        {content}
+        {drawerContent}
       </aside>
     </div>
   );

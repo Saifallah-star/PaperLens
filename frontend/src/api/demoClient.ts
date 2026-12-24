@@ -622,7 +622,7 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
             msg,
           );
         const isOverview =
-          /\b(illustrate|summarize|summary|overview|what is this paper|explain this paper|triage|pass\s*1)\b/i.test(
+          /\b(illustrate|walk me through|summarize|summary|overview|what is this paper|explain this paper|triage|pass\s*1)\b/i.test(
             lower,
           );
         const isSynth =

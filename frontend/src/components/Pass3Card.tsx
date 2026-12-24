@@ -1,6 +1,6 @@
+import { useStudyUi } from '../store/StudyUiContext';
 import type { AssistantPass3Message } from '../types/paperlens';
 import { MetricsMicroChip } from './MetricsMicroChip';
-import { VerbatimQuoteBlock } from './VerbatimQuoteBlock';
 
 export interface Pass3CardProps {
   message: AssistantPass3Message;
@@ -8,156 +8,158 @@ export interface Pass3CardProps {
 
 export function Pass3Card({ message }: Pass3CardProps) {
   const { output, metrics } = message;
+  const { preferences } = useStudyUi();
 
   return (
-    <article
-      aria-label="Pass 3 Synthesis and Memory"
-      className="w-full space-y-5 rounded-2xl border p-5 sm:p-6"
-      style={{
-        backgroundColor: 'var(--surface)',
-        borderColor: 'var(--border)',
-        color: 'var(--text)',
-      }}
-    >
+    <article aria-label="Pass 3 Synthesis" className="w-full space-y-6">
+      <div>
+        <h3 className="font-display m-0 text-[19px] font-bold" style={{ color: 'var(--text)' }}>
+          Study Notes &amp; Key Takeaways
+        </h3>
+        <p className="mt-1 mb-0 text-[12.5px]" style={{ color: 'var(--muted)' }}>
+          Verified takeaways anchored directly to original excerpts from the paper.
+        </p>
+      </div>
+
+      {/* Research Nuggets */}
+      <div className="space-y-4">
+        {output.research_nuggets.length > 0 ? (
+          output.research_nuggets.map((nugget, idx) => {
+            const verified = nugget.citation.verified;
+            const meta = verified
+              ? [
+                  nugget.citation.page !== null ? `p. ${nugget.citation.page}` : null,
+                  nugget.citation.section,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : 'Unverified';
+            return (
+              <div
+                key={`${idx}-${nugget.takeaway.slice(0, 20)}`}
+                className="space-y-2.5 border-b pb-4 last:border-b-0"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <p
+                    className="m-0 text-[14px] font-semibold leading-snug"
+                    style={{ color: 'var(--text)' }}
+                  >
+                    {nugget.takeaway}
+                  </p>
+                  <span
+                    className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                    style={{
+                      backgroundColor: verified ? 'var(--forest-tint)' : 'var(--amber-tint)',
+                      color: verified ? 'var(--forest)' : '#8E6215',
+                    }}
+                  >
+                    {verified ? 'Verified' : 'Unverified'}
+                  </span>
+                </div>
+                <div
+                  className="rounded-lg border-l-[3px] px-4 py-3"
+                  style={{
+                    backgroundColor: preferences.highlightExcerpts
+                      ? 'var(--parchment)'
+                      : 'var(--surface)',
+                    borderLeftColor: verified ? 'var(--forest)' : 'var(--amber)',
+                  }}
+                >
+                  <blockquote
+                    className="m-0 mb-1.5 text-[12.5px] leading-relaxed"
+                    style={{ color: 'var(--text)' }}
+                  >
+                    &ldquo;{nugget.verbatim_quote}&rdquo;
+                  </blockquote>
+                  <span className="font-mono text-[11px]" style={{ color: 'var(--muted)' }}>
+                    {meta}
+                  </span>
+                </div>
+              </div>
+            );
+          })
+        ) : (
+          <p className="m-0 text-xs" style={{ color: 'var(--muted)' }}>
+            None extracted
+          </p>
+        )}
+      </div>
+
+      {/* Exact Subframe 03 two-column Open Questions | Opposing Viewpoints split */}
       <div
-        className="flex items-center justify-between gap-2 border-b pb-3"
+        className={`grid grid-cols-1 gap-6 border-t pt-5 ${
+          preferences.includeOpposingViewpoints ? 'sm:grid-cols-2' : ''
+        }`}
         style={{ borderColor: 'var(--border)' }}
       >
-        <span
-          className="text-[11px] font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--oak)' }}
-        >
-          Pass 3 · Synthesis &amp; Memory
-        </span>
-      </div>
+        <section aria-label="Open Questions" className="space-y-2.5">
+          <h4 className="m-0 text-[13px] font-bold" style={{ color: 'var(--text)' }}>
+            Open Questions
+          </h4>
+          {output.open_questions.length > 0 ? (
+            <ul
+              className="m-0 list-none space-y-2 p-0 text-[12.5px] leading-relaxed"
+              style={{ color: 'var(--muted)' }}
+            >
+              {output.open_questions.map((q, idx) => (
+                <li key={`${idx}-${q.slice(0, 16)}`}>{q}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 text-xs" style={{ color: 'var(--muted)' }}>
+              None extracted
+            </p>
+          )}
+        </section>
 
-      {/* Research Nuggets with Verbatim Quotes & Citation Pills */}
-      <section aria-label="Research nuggets" className="space-y-2.5">
-        <h3
-          className="m-0 text-[11px] font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--muted)' }}
-        >
-          Research Nuggets
-        </h3>
-        {output.research_nuggets.length > 0 ? (
-          <ol className="m-0 list-none space-y-3 p-0">
-            {output.research_nuggets.map((nugget, idx) => (
-              <li
-                key={`${idx}-${nugget.takeaway.slice(0, 24)}`}
-                className="rounded-xl border p-3.5"
-                style={{
-                  backgroundColor: 'var(--bg)',
-                  borderColor: 'var(--border)',
-                }}
-              >
-                <p
-                  className="m-0 text-sm font-medium leading-relaxed"
-                  style={{ color: 'var(--text)' }}
-                >
-                  {nugget.takeaway}
-                </p>
-                <VerbatimQuoteBlock quote={nugget.verbatim_quote} citation={nugget.citation} />
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="m-0 text-xs italic" style={{ color: 'var(--muted)' }}>
-            None extracted
-          </p>
-        )}
-      </section>
-
-      {/* Open Questions */}
-      <section aria-label="Open questions" className="space-y-2">
-        <h3
-          className="m-0 text-[11px] font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--muted)' }}
-        >
-          Open Questions
-        </h3>
-        {output.open_questions.length > 0 ? (
-          <ul
-            className="m-0 list-disc space-y-1.5 pl-5 text-sm leading-relaxed"
-            style={{ color: 'var(--text)' }}
+        {preferences.includeOpposingViewpoints && (
+          <section
+            aria-label="Opposing Viewpoints"
+            className="space-y-2.5 sm:border-l sm:pl-6"
+            style={{ borderColor: 'var(--amber)' }}
           >
-            {output.open_questions.map((question, idx) => (
-              <li key={`${idx}-${question.slice(0, 24)}`}>{question}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="m-0 text-xs italic" style={{ color: 'var(--muted)' }}>
-            None extracted
-          </p>
-        )}
-      </section>
-
-      {/* Linked Concepts (monospace pills) */}
-      <section aria-label="Linked concepts" className="space-y-2">
-        <h3
-          className="m-0 text-[11px] font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--muted)' }}
-        >
-          Linked Concepts
-        </h3>
-        {output.linked_concepts.length > 0 ? (
-          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-            {output.linked_concepts.map((concept, idx) => (
-              <li
-                key={`${idx}-${concept}`}
-                className="rounded-full border px-3 py-1 font-mono text-xs font-medium"
-                style={{
-                  backgroundColor: 'var(--bg)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text)',
-                }}
+            <h4 className="m-0 text-[13px] font-bold" style={{ color: 'var(--text)' }}>
+              Opposing Viewpoints
+            </h4>
+            {output.counter_perspectives.length > 0 ? (
+              <ul
+                className="m-0 list-none space-y-2 p-0 text-[12.5px] leading-relaxed"
+                style={{ color: 'var(--muted)' }}
               >
-                {concept}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="m-0 text-xs italic" style={{ color: 'var(--muted)' }}>
-            None extracted
-          </p>
+                {output.counter_perspectives.map((cp, idx) => (
+                  <li key={`${idx}-${cp.slice(0, 16)}`}>{cp}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-xs" style={{ color: 'var(--muted)' }}>
+                None extracted
+              </p>
+            )}
+          </section>
         )}
-      </section>
-
-      {/* Counter-Perspectives (Oak Brown left-border accent) */}
-      <section aria-label="Counter-perspectives" className="space-y-2">
-        <h3
-          className="m-0 text-[11px] font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--oak)' }}
-        >
-          Counter-Perspectives
-        </h3>
-        {output.counter_perspectives.length > 0 ? (
-          <ul className="m-0 list-none space-y-2 p-0">
-            {output.counter_perspectives.map((perspective, idx) => (
-              <li
-                key={`${idx}-${perspective.slice(0, 24)}`}
-                className="rounded-r-xl border border-l-[3px] px-3.5 py-2.5 text-sm leading-relaxed"
-                style={{
-                  backgroundColor: 'var(--bg)',
-                  borderColor: 'var(--border)',
-                  borderLeftColor: 'var(--oak)',
-                  color: 'var(--text)',
-                }}
-              >
-                {perspective}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="m-0 text-xs italic" style={{ color: 'var(--muted)' }}>
-            None extracted
-          </p>
-        )}
-      </section>
-
-      {/* Collapsible Metrics Micro-Chip */}
-      <div className="border-t pt-3" style={{ borderColor: 'var(--border)' }}>
-        <MetricsMicroChip metrics={metrics} />
       </div>
+
+      {/* Linked concepts */}
+      {output.linked_concepts.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {output.linked_concepts.map((concept, idx) => (
+            <span
+              key={`${concept}-${idx}`}
+              className="rounded-full border px-2.5 py-0.5 font-mono text-[11px]"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border)',
+                color: 'var(--muted)',
+              }}
+            >
+              {concept}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <MetricsMicroChip metrics={metrics} />
     </article>
   );
 }

@@ -59,6 +59,33 @@ const DEPTH_OPTIONS: ReadonlyArray<{
   { value: 'hard', title: 'Deep Dive', subtitle: 'Math & edge cases' },
 ];
 
+function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className="flex h-6 w-10 flex-none items-center rounded-full px-1 transition-colors"
+      style={{
+        backgroundColor: checked ? 'var(--forest)' : '#D8D2C6',
+        justifyContent: checked ? 'flex-end' : 'flex-start',
+      }}
+    >
+      <span className="h-4 w-4 rounded-full bg-white shadow-sm" />
+    </button>
+  );
+}
+
 export interface StudyPreferencesModalProps {
   open: boolean;
   onClose: () => void;
@@ -106,7 +133,7 @@ export function StudyPreferencesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#282d2a73] px-6 py-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -117,7 +144,7 @@ export function StudyPreferencesModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="study-prefs-title"
-        className="paperlens-floating-shadow w-full max-w-[520px] rounded-2xl border p-6 outline-none"
+        className="flex w-full max-w-[640px] flex-col gap-5 rounded-2xl border p-6 shadow-[0px_20px_50px_0px_#282d2a24] outline-none"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--border)',
@@ -125,18 +152,18 @@ export function StudyPreferencesModal({
         }}
       >
         <div
-          className="flex items-start justify-between border-b pb-4"
+          className="flex w-full items-center justify-between border-b pb-4"
           style={{ borderColor: 'var(--border)' }}
         >
-          <div>
+          <div className="flex flex-col">
             <h2
               id="study-prefs-title"
-              className="m-0 text-base font-semibold"
+              className="font-display m-0 text-[16px] font-bold leading-[23px]"
               style={{ color: 'var(--text)' }}
             >
               Study Preferences
             </h2>
-            <p className="mt-1 mb-0 text-xs" style={{ color: 'var(--muted)' }}>
+            <p className="m-0 text-[12px] leading-[18px]" style={{ color: 'var(--muted)' }}>
               Adjust how PaperLens guides your reading sessions.
             </p>
           </div>
@@ -144,106 +171,100 @@ export function StudyPreferencesModal({
             type="button"
             onClick={onClose}
             aria-label="Close Study Preferences"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+            className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#F5F3EE]"
             style={{ color: 'var(--muted)' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="space-y-5 py-5">
-          <div className="space-y-2.5">
-            <p className="m-0 text-xs font-semibold" style={{ color: 'var(--text)' }}>
-              Default question depth
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {DEPTH_OPTIONS.map((opt) => {
-                const active = draft.defaultDepth === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setDraft((prev) => ({ ...prev, defaultDepth: opt.value }))}
-                    className="rounded-xl border px-3 py-2.5 text-left transition-colors"
+        <div className="flex w-full flex-col gap-2">
+          <span className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>
+            Default question depth
+          </span>
+          <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {DEPTH_OPTIONS.map((opt) => {
+              const active = draft.defaultDepth === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setDraft((prev) => ({ ...prev, defaultDepth: opt.value }))}
+                  className="flex flex-col items-start gap-0.5 rounded-[10px] border px-3 py-3 text-left transition-colors"
+                  style={{
+                    backgroundColor: active ? 'var(--forest-tint)' : 'var(--bg)',
+                    borderColor: active ? 'var(--forest)' : 'var(--border)',
+                  }}
+                >
+                  <span
+                    className="text-[13px] leading-[19.5px]"
                     style={{
-                      backgroundColor: active ? 'var(--forest-tint)' : 'var(--bg)',
-                      borderColor: active ? 'var(--forest)' : 'var(--border)',
+                      fontWeight: active ? 700 : 600,
+                      color: active ? 'var(--forest)' : 'var(--text)',
                     }}
                   >
-                    <p
-                      className="m-0 text-xs font-semibold"
-                      style={{ color: active ? 'var(--forest-dark)' : 'var(--text)' }}
-                    >
-                      {opt.title}
-                    </p>
-                    <p
-                      className="mt-0.5 mb-0 text-[11px]"
-                      style={{ color: active ? 'var(--forest)' : 'var(--muted)' }}
-                    >
-                      {opt.subtitle}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div
-            className="space-y-4 border-t pt-4"
-            style={{ borderColor: 'var(--border)' }}
-          >
-            <label className="flex cursor-pointer items-center justify-between gap-4">
-              <div>
-                <p className="m-0 text-xs font-semibold" style={{ color: 'var(--text)' }}>
-                  Highlight exact paper excerpts
-                </p>
-                <p className="mt-0.5 mb-0 text-[11px]" style={{ color: 'var(--muted)' }}>
-                  Show source quotations on warm parchment blocks.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={draft.highlightExcerpts}
-                onChange={(event) =>
-                  setDraft((prev) => ({ ...prev, highlightExcerpts: event.target.checked }))
-                }
-                className="h-4 w-4 accent-[#2F5D50]"
-              />
-            </label>
-
-            <label className="flex cursor-pointer items-center justify-between gap-4">
-              <div>
-                <p className="m-0 text-xs font-semibold" style={{ color: 'var(--text)' }}>
-                  Include opposing viewpoints
-                </p>
-                <p className="mt-0.5 mb-0 text-[11px]" style={{ color: 'var(--muted)' }}>
-                  Add counter-perspectives in Study Notes.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={draft.includeOpposingViewpoints}
-                onChange={(event) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    includeOpposingViewpoints: event.target.checked,
-                  }))
-                }
-                className="h-4 w-4 accent-[#2F5D50]"
-              />
-            </label>
+                    {opt.title}
+                  </span>
+                  <span
+                    className="text-[11px] leading-[16.5px]"
+                    style={{ color: active ? 'var(--forest-hover)' : 'var(--muted)' }}
+                  >
+                    {opt.subtitle}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div
-          className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
+          className="flex w-full flex-col gap-3 border-t pt-4"
+          style={{ borderColor: '#ECE8DF' }}
+        >
+          <div className="flex w-full items-center justify-between gap-4">
+            <div className="flex flex-col">
+              <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
+                Highlight exact paper excerpts
+              </span>
+              <span className="text-[11px]" style={{ color: 'var(--muted)' }}>
+                Show source quotations on warm parchment blocks.
+              </span>
+            </div>
+            <ToggleSwitch
+              checked={draft.highlightExcerpts}
+              label="Highlight exact paper excerpts"
+              onChange={(next) => setDraft((prev) => ({ ...prev, highlightExcerpts: next }))}
+            />
+          </div>
+
+          <div className="flex w-full items-center justify-between gap-4">
+            <div className="flex flex-col">
+              <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
+                Include opposing viewpoints
+              </span>
+              <span className="text-[11px]" style={{ color: 'var(--muted)' }}>
+                Add counter-perspectives in Study Notes.
+              </span>
+            </div>
+            <ToggleSwitch
+              checked={draft.includeOpposingViewpoints}
+              label="Include opposing viewpoints"
+              onChange={(next) =>
+                setDraft((prev) => ({ ...prev, includeOpposingViewpoints: next }))
+              }
+            />
+          </div>
+        </div>
+
+        <div
+          className="flex w-full flex-wrap items-center justify-between gap-2 border-t pt-4"
           style={{ borderColor: 'var(--border)' }}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => setDraft(DEFAULT_STUDY_PREFERENCES)}
-              className="text-xs font-medium transition-colors hover:underline"
+              className="text-[12px] font-medium transition-colors hover:underline"
               style={{ color: 'var(--muted)' }}
             >
               Reset defaults
@@ -255,10 +276,10 @@ export function StudyPreferencesModal({
                   onClose();
                   onOpenBackendSettings();
                 }}
-                className="text-xs font-medium transition-colors hover:underline"
+                className="text-[12px] font-medium transition-colors hover:underline"
                 style={{ color: 'var(--forest)' }}
               >
-                Backend Settings
+                Backend connection &amp; Demo Mode
               </button>
             )}
           </div>
@@ -268,7 +289,7 @@ export function StudyPreferencesModal({
               onSave(draft);
               onClose();
             }}
-            className="rounded-lg px-4 py-2 text-xs font-semibold text-white transition-colors"
+            className="rounded-[9px] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#36715E]"
             style={{ backgroundColor: 'var(--forest)' }}
           >
             Save Preferences

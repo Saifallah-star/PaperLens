@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
+  LayoutGrid,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
-  Plus,
   Search,
   Settings,
-  SlidersHorizontal,
+  SquarePen,
   Trash2,
   X,
 } from 'lucide-react';
@@ -16,28 +17,29 @@ import {
   useUiShell,
   useWorkspaceNotebooks,
 } from '../store/useWorkspaceStore';
+import { useStudyUi } from '../store/StudyUiContext';
 import type { BackendConnectionStatus, StudyNotebook } from '../types/paperlens';
 import { filterAndGroupNotebooks } from '../utils/notebook';
+import { PaperLensLogo } from './PaperLensLogo';
 import { Wordmark } from './Wordmark';
 
-function getStatusVisuals(status: BackendConnectionStatus) {
+function getStatusDotColor(status: BackendConnectionStatus): string {
   switch (status) {
     case 'connected':
-      return { label: 'Connected', dotColor: 'var(--forest)', pulse: false };
+      return 'var(--forest)';
     case 'checking':
-      return { label: 'Checking...', dotColor: 'var(--amber)', pulse: true };
+      return 'var(--amber)';
     case 'offline':
-      return { label: 'Offline', dotColor: 'var(--rust)', pulse: false };
+      return 'var(--rust)';
     case 'demo':
-      return { label: 'Demo Mode', dotColor: 'var(--oak)', pulse: false };
-    case 'unconfigured':
+      return 'var(--oak)';
     default:
-      return { label: 'Not Configured', dotColor: 'var(--muted)', pulse: false };
+      return 'var(--muted)';
   }
 }
 
 export function Sidebar() {
-  const { healthStatus, healthData } = useSettingsConnection();
+  const { healthStatus } = useSettingsConnection();
   const {
     isDesktop,
     sidebarOpen,
@@ -45,8 +47,8 @@ export function Sidebar() {
     settingsModalOpen,
     setSidebarOpen,
     setMobileSidebarOpen,
-    openSettingsModal,
   } = useUiShell();
+  const { openStudyPrefs, openPaperLibrary } = useStudyUi();
   const {
     workspace,
     activeNotebook,
@@ -59,11 +61,14 @@ export function Sidebar() {
     requestDeleteNotebook,
   } = useWorkspaceNotebooks();
 
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [openMenuChatId, setOpenMenuChatId] = useState<string | null>(null);
+  const [railHovered, setRailHovered] = useState(false);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const skipBlurCommitRef = useRef(false);
 
   const anyModalOpen =
@@ -81,11 +86,15 @@ export function Sidebar() {
   }, [mobileSidebarOpen, anyModalOpen, setMobileSidebarOpen]);
 
   useEffect(() => {
+    if (searchOpen) {
+      requestAnimationFrame(() => searchInputRef.current?.focus());
+    }
+  }, [searchOpen]);
+
+  useEffect(() => {
     if (!openMenuChatId) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpenMenuChatId(null);
-      }
+      if (event.key === 'Escape') setOpenMenuChatId(null);
     };
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
@@ -109,14 +118,6 @@ export function Sidebar() {
       });
     }
   }, [editingChatId]);
-
-  const statusInfo = getStatusVisuals(healthStatus);
-  const hardwareHint =
-    healthStatus === 'connected' && healthData
-      ? `${healthData.gpu} · ${healthData.vram_allocated_gb.toFixed(2)} GB`
-      : healthStatus === 'demo'
-        ? 'Offline sample workspace'
-        : null;
 
   const grouped = useMemo(
     () => filterAndGroupNotebooks(workspace.chats, searchQuery),
@@ -144,28 +145,47 @@ export function Sidebar() {
     setEditingChatId(null);
   }
 
+  function getNotebookBadge(chat: StudyNotebook): { text: string; color: string } | null {
+    if (!chat.paperId) return null;
+    const hasDistortion = chat.messages.some(
+      (m) => m.kind === 'assistant_pass2_grade' && m.output.is_distorted,
+    );
+    if (hasDistortion) return { text: 'Review', color: 'var(--rust)' };
+    return { text: `P${chat.currentPass}`, color: 'var(--forest)' };
+  }
+
+  function getNotebookSubtitle(chat: StudyNotebook): string {
+    if (!chat.paperId) return 'No paper attached';
+    if (chat.pendingQuestion) return `Active · ${chat.pendingQuestion.sectionMatched}`;
+    const hasPass3 = chat.messages.some((m) => m.kind === 'assistant_pass3');
+    if (hasPass3) return 'Study notes ready';
+    const hasPass1 = chat.messages.some((m) => m.kind === 'assistant_pass1');
+    if (hasPass1) return 'Overview ready';
+    return chat.paperId;
+  }
+
   function renderNotebookRow(chat: StudyNotebook) {
     const isActive = chat.id === activeNotebook.id;
     const isEditing = editingChatId === chat.id;
     const isDeleteLocked = inFlight?.chatId === chat.id;
     const isMenuOpen = openMenuChatId === chat.id;
+    const badge = getNotebookBadge(chat);
 
     return (
       <li
         key={chat.id}
-        className="paperlens-notebook-row group relative rounded-xl border transition-colors"
+        className="sidebar-item-row relative rounded-[10px] transition-colors"
         style={{
-          backgroundColor: isActive ? 'var(--surface)' : 'transparent',
-          borderColor: isActive ? 'var(--border)' : 'transparent',
+          backgroundColor: isActive ? 'var(--forest-tint)' : 'transparent',
         }}
       >
         {isEditing ? (
-          <div className="px-2 py-1.5">
+          <div className="flex items-center gap-1 px-2.5 py-2">
             <input
               ref={renameInputRef}
               type="text"
               value={renameDraft}
-              aria-label="Rename notebook title"
+              aria-label={`Rename ${chat.title}`}
               onChange={(event) => setRenameDraft(event.target.value)}
               onBlur={() => commitRename(chat.id)}
               onKeyDown={(event) => {
@@ -177,92 +197,96 @@ export function Sidebar() {
                   cancelRename();
                 }
               }}
-              className="w-full rounded-lg border px-2 py-1 text-sm font-medium"
+              className="min-w-0 flex-1 rounded-md border px-2 py-1 text-xs font-medium"
               style={{
-                backgroundColor: 'var(--bg)',
+                backgroundColor: 'var(--surface)',
                 borderColor: 'var(--forest)',
                 color: 'var(--text)',
               }}
             />
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => commitRename(chat.id)}
+              aria-label="Save title"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-black/5"
+              style={{ color: 'var(--forest)' }}
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           </div>
         ) : (
-          <div className="flex items-center gap-1 pr-1">
+          <div className="flex items-start justify-between gap-1 px-2.5 py-2">
             <button
               type="button"
               onClick={() => {
                 selectNotebook(chat.id);
-                setMobileSidebarOpen(false);
+                if (!isDesktop) setMobileSidebarOpen(false);
               }}
-              aria-current={isActive ? 'page' : undefined}
-              className="flex min-w-0 flex-1 flex-col gap-1 px-2.5 py-2 text-left"
-              style={{ color: 'var(--text)' }}
+              className="min-w-0 flex-1 text-left"
             >
-              <span className="truncate text-sm font-medium">{chat.title}</span>
-              {chat.paperId && (
-                <span className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="truncate font-mono" style={{ color: 'var(--muted)' }}>
-                    {chat.paperId}
-                  </span>
-                  <span
-                    className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
-                    style={{
-                      backgroundColor: 'var(--forest-tint)',
-                      color: 'var(--forest)',
-                    }}
-                  >
-                    P{chat.currentPass}
-                  </span>
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="truncate text-[13px] leading-[18px]"
+                  style={{
+                    fontWeight: isActive ? 600 : 500,
+                    color: isActive ? 'var(--forest)' : 'var(--text)',
+                  }}
+                >
+                  {chat.title}
                 </span>
-              )}
+                {badge && (
+                  <span
+                    className="shrink-0 text-[11px] font-semibold"
+                    style={{ color: badge.color }}
+                  >
+                    {badge.text}
+                  </span>
+                )}
+              </div>
+              <p
+                className="mt-0.5 mb-0 truncate text-[11px]"
+                style={{ color: isActive ? 'var(--forest-hover)' : 'var(--muted)' }}
+              >
+                {getNotebookSubtitle(chat)}
+              </p>
             </button>
 
-            {/* Desktop fine-pointer hover/focus-within actions */}
-            <div className="paperlens-desktop-hover-actions flex shrink-0 items-center gap-0.5">
+            <div className="sidebar-item-hover-actions absolute top-1.5 right-1.5 items-center gap-0.5 rounded-md bg-[#F5F3EE]/95 px-0.5 shadow-sm">
               <button
                 type="button"
-                aria-label={`Rename ${chat.title}`}
                 onClick={() => startEditing(chat)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+                aria-label={`Rename ${chat.title}`}
+                className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-black/5"
                 style={{ color: 'var(--muted)' }}
               >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <Pencil className="h-3 w-3" aria-hidden="true" />
               </button>
               <button
                 type="button"
-                aria-label={`Delete ${chat.title}`}
                 disabled={isDeleteLocked}
-                title={
-                  isDeleteLocked
-                    ? 'Cannot delete while a request is in progress for this notebook'
-                    : `Delete ${chat.title}`
-                }
                 onClick={() => requestDeleteNotebook(chat.id)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-black/5 disabled:opacity-35"
+                aria-label={`Delete ${chat.title}`}
+                className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-black/5 disabled:opacity-40"
                 style={{ color: 'var(--rust)' }}
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <Trash2 className="h-3 w-3" aria-hidden="true" />
               </button>
             </div>
 
-            {/* Persistent touch-friendly action menu trigger (<1024px & coarse pointer) */}
-            <div className="relative shrink-0" data-notebook-menu-root="true">
+            <div className="relative" data-notebook-menu-root="true">
               <button
                 type="button"
-                aria-label={`More actions for ${chat.title}`}
-                aria-haspopup="menu"
-                aria-expanded={isMenuOpen}
                 onClick={() => setOpenMenuChatId(isMenuOpen ? null : chat.id)}
-                className="paperlens-touch-action-trigger inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+                aria-label={`Actions for ${chat.title}`}
+                className="sidebar-item-touch-trigger h-7 w-7 items-center justify-center rounded-md hover:bg-black/5"
                 style={{ color: 'var(--muted)' }}
               >
                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
               </button>
-
               {isMenuOpen && (
                 <div
-                  role="menu"
-                  aria-label={`Actions for ${chat.title}`}
-                  className="paperlens-floating-shadow absolute top-full right-0 z-20 mt-1 w-36 rounded-xl border p-1"
+                  className="absolute right-0 z-30 mt-1 w-32 rounded-xl border p-1 shadow-lg"
                   style={{
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--border)',
@@ -270,23 +294,21 @@ export function Sidebar() {
                 >
                   <button
                     type="button"
-                    role="menuitem"
                     onClick={() => startEditing(chat)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:bg-black/5"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-[#F5F3EE]"
                     style={{ color: 'var(--text)' }}
                   >
-                    <Pencil className="h-3.5 w-3.5" style={{ color: 'var(--muted)' }} aria-hidden="true" />
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     Rename
                   </button>
                   <button
                     type="button"
-                    role="menuitem"
                     disabled={isDeleteLocked}
                     onClick={() => {
                       setOpenMenuChatId(null);
                       requestDeleteNotebook(chat.id);
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:bg-black/5 disabled:opacity-40"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-[#FBEFEE] disabled:opacity-40"
                     style={{ color: 'var(--rust)' }}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -301,8 +323,6 @@ export function Sidebar() {
     );
   }
 
-  const hasMatches = grouped.today.length > 0 || grouped.earlier.length > 0;
-
   const sidebarContent = (
     <div
       className="flex h-full w-[268px] flex-col border-r"
@@ -311,96 +331,109 @@ export function Sidebar() {
         borderColor: 'var(--border)',
       }}
     >
-      {/* Top branding + collapse */}
+      {/* Top: Logo + PaperLens wordmark + Search + Collapse */}
       <div className="flex items-center justify-between px-4 py-3.5">
-        <Wordmark className="text-[19px]" />
-        {isDesktop ? (
+        <div className="flex items-center gap-2">
+          <PaperLensLogo className="h-7 w-7 shrink-0" />
+          <Wordmark className="text-[18px]" />
+        </div>
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
-            onClick={() => setSidebarOpen(false)}
+            onClick={() => setSearchOpen((v) => !v)}
+            aria-label="Search notebooks"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9]"
+            style={{ color: 'var(--muted)' }}
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => (isDesktop ? setSidebarOpen(false) : setMobileSidebarOpen(false))}
             aria-label="Collapse sidebar"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9]"
             style={{ color: 'var(--muted)' }}
           >
             <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setMobileSidebarOpen(false)}
-            aria-label="Close sidebar"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
-            style={{ color: 'var(--muted)' }}
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
+        </div>
       </div>
 
-      {/* New notebook action + Search filter */}
-      <div className="space-y-2 px-3 pb-3">
+      {/* Primary navigation links matching Subframe 02 */}
+      <div className="space-y-0.5 px-3 pb-3">
         <button
           type="button"
           onClick={() => {
             createNotebook();
-            setMobileSidebarOpen(false);
+            if (!isDesktop) setMobileSidebarOpen(false);
           }}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors hover:bg-white"
-          style={{
-            backgroundColor: 'var(--surface)',
-            borderColor: 'var(--border)',
-            color: 'var(--text)',
-          }}
+          className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-[#E8EFE9]"
+          style={{ color: 'var(--text)' }}
         >
-          <Plus className="h-4 w-4" style={{ color: 'var(--forest)' }} aria-hidden="true" />
-          New Study Notebook
+          <SquarePen className="h-4 w-4" style={{ color: 'var(--text)' }} aria-hidden="true" />
+          New study chat
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            openPaperLibrary();
+            if (!isDesktop) setMobileSidebarOpen(false);
+          }}
+          className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-[#E8EFE9]"
+          style={{ color: 'var(--text)' }}
+        >
+          <LayoutGrid className="h-4 w-4" style={{ color: 'var(--text)' }} aria-hidden="true" />
+          Paper Library
         </button>
 
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
-            style={{ color: 'var(--muted)' }}
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            aria-label="Search notebooks"
-            placeholder="Search notebooks or papers..."
-            className="w-full rounded-xl border py-1.5 pr-7 pl-8 text-xs transition-colors"
-            style={{
-              backgroundColor: 'var(--surface)',
-              borderColor: 'var(--border)',
-              color: 'var(--text)',
-            }}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear notebook search"
-              className="absolute top-1/2 right-1.5 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md hover:bg-black/5"
+        {searchOpen && (
+          <div className="relative pt-2">
+            <Search
+              className="pointer-events-none absolute top-[19px] left-2.5 h-3.5 w-3.5"
               style={{ color: 'var(--muted)' }}
-            >
-              <X className="h-3 w-3" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+              aria-hidden="true"
+            />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={searchQuery}
+              aria-label="Search notebooks"
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search sessions..."
+              className="w-full rounded-[10px] border py-1.5 pr-7 pl-8 text-xs"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border)',
+                color: 'var(--text)',
+              }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute top-[18px] right-2 inline-flex h-4 w-4 items-center justify-center rounded-full hover:bg-black/10"
+                style={{ color: 'var(--muted)' }}
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Grouped Notebook list */}
+      {/* Grouped sessions */}
       <nav aria-label="Study notebooks" className="flex-1 space-y-4 overflow-y-auto px-3 py-1">
-        {!hasMatches ? (
-          <p className="px-2 py-4 text-center text-xs" style={{ color: 'var(--muted)' }}>
-            No notebooks match &ldquo;{searchQuery.trim()}&rdquo;
+        {grouped.today.length === 0 && grouped.earlier.length === 0 ? (
+          <p className="px-2.5 py-4 text-xs" style={{ color: 'var(--muted)' }}>
+            No matching study sessions.
           </p>
         ) : (
           <>
             {grouped.today.length > 0 && (
               <div>
                 <p
-                  className="mb-1.5 px-2 text-[11px] font-semibold tracking-wider uppercase"
+                  className="mb-1 px-2.5 text-[11px] font-medium"
                   style={{ color: 'var(--muted)' }}
                 >
                   Today
@@ -410,14 +443,13 @@ export function Sidebar() {
                 </ul>
               </div>
             )}
-
             {grouped.earlier.length > 0 && (
               <div>
                 <p
-                  className="mb-1.5 px-2 text-[11px] font-semibold tracking-wider uppercase"
+                  className="mb-1 px-2.5 text-[11px] font-medium"
                   style={{ color: 'var(--muted)' }}
                 >
-                  Earlier
+                  Earlier sessions
                 </p>
                 <ul className="m-0 list-none space-y-1 p-0">
                   {grouped.earlier.map(renderNotebookRow)}
@@ -428,45 +460,22 @@ export function Sidebar() {
         )}
       </nav>
 
-      {/* Discreet Backend Status pill */}
-      <div className="border-t p-3" style={{ borderColor: 'var(--border)' }}>
+      {/* Footer: Study Preferences matching Subframe 02 */}
+      <div className="border-t px-3 py-2.5" style={{ borderColor: 'var(--border)' }}>
         <button
           type="button"
-          onClick={() => {
-            setMobileSidebarOpen(false);
-            openSettingsModal();
-          }}
-          aria-label={`Backend status: ${statusInfo.label}`}
-          className="flex w-full items-center justify-between gap-2 rounded-full border px-3 py-2 text-left transition-colors hover:bg-white"
-          style={{
-            backgroundColor: 'var(--surface)',
-            borderColor: 'var(--border)',
-            color: 'var(--text)',
-          }}
+          onClick={() => openStudyPrefs()}
+          className="flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-[#E8EFE9]"
+          style={{ color: 'var(--text)' }}
         >
-          <span className="flex min-w-0 items-center gap-2">
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 shrink-0 rounded-full ${statusInfo.pulse ? 'animate-pulse' : ''}`}
-              style={{ backgroundColor: statusInfo.dotColor }}
-            />
-            <span className="min-w-0">
-              <span className="block truncate text-xs font-semibold leading-tight">
-                {statusInfo.label}
-              </span>
-              {hardwareHint && (
-                <span
-                  className="block truncate font-mono text-[10px] leading-tight"
-                  style={{ color: 'var(--muted)' }}
-                >
-                  {hardwareHint}
-                </span>
-              )}
-            </span>
+          <span className="flex items-center gap-2.5">
+            <Settings className="h-4 w-4" style={{ color: 'var(--muted)' }} aria-hidden="true" />
+            Study Preferences
           </span>
-          <SlidersHorizontal
-            className="h-3.5 w-3.5 shrink-0"
-            style={{ color: 'var(--muted)' }}
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: getStatusDotColor(healthStatus) }}
+            title={`Backend status: ${healthStatus}`}
             aria-hidden="true"
           />
         </button>
@@ -474,83 +483,119 @@ export function Sidebar() {
     </div>
   );
 
+  // Desktop: exact Subframe 64px collapsed icon rail (01 / 01B / 03 / 04) or open 268px sidebar (02)
   if (isDesktop) {
     return (
       <aside
         aria-label="Workspace sidebar"
-        className={`shrink-0 transition-all duration-200 ${
-          sidebarOpen ? 'w-[268px]' : 'w-[52px]'
-        }`}
+        className={`shrink-0 transition-all duration-200 ${sidebarOpen ? 'w-[268px]' : 'w-16'}`}
       >
         {sidebarOpen ? (
           sidebarContent
         ) : (
           <div
-            className="flex h-full w-[52px] flex-col items-center justify-between border-r py-3"
+            className="flex h-full w-16 flex-none flex-col items-center justify-between border-r py-3.5"
             style={{
               backgroundColor: 'var(--sidebar-bg)',
               borderColor: 'var(--border)',
             }}
           >
-            <div className="flex flex-col items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(true)}
-                aria-label="Expand sidebar"
-                title="Expand sidebar"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
-                style={{ color: 'var(--forest)' }}
-              >
-                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  createNotebook();
-                }}
-                aria-label="New study chat"
-                title="New study chat"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-white"
-                style={{
-                  backgroundColor: 'var(--surface)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--forest)',
-                }}
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(true)}
-                aria-label="Search study notebooks"
-                title="Search study notebooks"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
-                style={{ color: 'var(--muted)' }}
-              >
-                <Search className="h-4 w-4" aria-hidden="true" />
-              </button>
+            <div className="flex w-full flex-col items-center gap-4">
+              {/* Hover swaps PaperLens logo for open-sidebar button + dark-forest tooltip */}
+              <div className="relative flex w-full items-center justify-center">
+                <button
+                  type="button"
+                  onMouseEnter={() => setRailHovered(true)}
+                  onMouseLeave={() => setRailHovered(false)}
+                  onFocus={() => setRailHovered(true)}
+                  onBlur={() => setRailHovered(false)}
+                  onClick={() => {
+                    setRailHovered(false);
+                    setSidebarOpen(true);
+                  }}
+                  aria-label="Open sidebar"
+                  className="flex h-10 w-10 items-center justify-center rounded-full transition-colors"
+                  style={{
+                    backgroundColor: railHovered ? 'var(--forest-tint)' : 'transparent',
+                    color: 'var(--forest)',
+                  }}
+                >
+                  {railHovered ? (
+                    <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden="true" />
+                  ) : (
+                    <PaperLensLogo className="h-8 w-8 shrink-0" />
+                  )}
+                </button>
+                {railHovered && (
+                  <div
+                    role="tooltip"
+                    className="pointer-events-none absolute top-[3px] left-[62px] z-30 flex items-center rounded-[9px] px-3 py-1.5 shadow-[0px_6px_18px_0px_#234e4233]"
+                    style={{ backgroundColor: 'var(--forest)' }}
+                  >
+                    <span className="whitespace-nowrap text-[12px] font-medium text-white">
+                      Open sidebar
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex w-full flex-col items-center gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => createNotebook()}
+                  aria-label="New study chat"
+                  title="New study chat"
+                  className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9] hover:text-[#234E42]"
+                  style={{
+                    backgroundColor: !activeNotebook.paperId ? 'var(--forest-tint)' : 'transparent',
+                    color: !activeNotebook.paperId ? 'var(--forest)' : 'var(--muted)',
+                  }}
+                >
+                  <SquarePen className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSidebarOpen(true);
+                    setSearchOpen(true);
+                  }}
+                  aria-label="Search study notebooks"
+                  title="Search study notebooks"
+                  className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9] hover:text-[#234E42]"
+                  style={{ color: 'var(--muted)' }}
+                >
+                  <Search className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openPaperLibrary()}
+                  aria-label="Paper Library"
+                  title="Paper Library"
+                  className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9] hover:text-[#234E42]"
+                  style={{ color: 'var(--muted)' }}
+                >
+                  <LayoutGrid className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
+              </div>
             </div>
-            <div className="flex flex-col items-center gap-2">
-              <button
-                type="button"
-                onClick={() => openSettingsModal()}
-                aria-label="Open Backend Settings"
-                title="Backend Settings"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
-                style={{ color: 'var(--muted)' }}
-              >
-                <Settings className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
+
+            <button
+              type="button"
+              onClick={() => openStudyPrefs()}
+              aria-label="Study Preferences"
+              title="Study Preferences"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9] hover:text-[#234E42]"
+              style={{ color: 'var(--muted)' }}
+            >
+              <Settings className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
           </div>
         )}
       </aside>
     );
   }
 
-  if (!mobileSidebarOpen) {
-    return null;
-  }
+  if (!mobileSidebarOpen) return null;
 
   return (
     <div className="fixed inset-0 z-40 flex">
