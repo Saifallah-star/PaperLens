@@ -95,3 +95,37 @@
   color: var(--terminal-text);
   font-family: var(--font-mono);
 }
+
+/* Desktop fine-pointer hover/focus reveal for sidebar notebook actions */
+.paperlens-desktop-hover-actions {
+  opacity: 1;
+  transition: opacity 120ms ease;
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .paperlens-desktop-hover-actions {
+    opacity: 0;
+  }
+
+  .paperlens-notebook-row:hover .paperlens-desktop-hover-actions,
+  .paperlens-notebook-row:focus-within .paperlens-desktop-hover-actions {
+    opacity: 1;
+  }
+}
+
+/* Persistent touch-friendly action trigger on <1024px and coarse-pointer devices */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .paperlens-touch-action-trigger {
+    display: none;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .paperlens-desktop-hover-actions {
+    display: none;
+  }
+
+  .paperlens-touch-action-trigger {
+    display: inline-flex;
+  }
+}

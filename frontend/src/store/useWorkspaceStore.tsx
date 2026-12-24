@@ -28,6 +28,12 @@ import type {
   WorkspaceStorageEnvelope,
 } from '../types/paperlens';
 import {
+  applyPaperBinding,
+  createNotebookWithPaper,
+  validatePdfFile,
+  type PaperAttachmentInput,
+} from '../utils/notebook';
+import {
   MAX_CONNECTION_LOGS,
   createEmptyNotebook,
   loadSettings,
@@ -40,6 +46,17 @@ export interface TestConnectionResult {
   ok: boolean;
   error?: string;
   normalizedUrl?: string;
+}
+
+export interface PendingPaperReplacement {
+  chatId: string;
+  paper: PaperAttachmentInput;
+}
+
+export interface RequestedSectionQuery {
+  chatId: string;
+  sectionQuery: string;
+  seq: number;
 }
 
 export interface WorkspaceContextValue {
@@ -55,12 +72,17 @@ export interface WorkspaceContextValue {
   indexedPapersError: string | null;
   inFlight: InFlightState | null;
   chatErrors: Record<string, string>;
+  chatNotices: Record<string, string>;
   storageNotice: string | null;
+  isDesktop: boolean;
   sidebarOpen: boolean;
   mobileSidebarOpen: boolean;
   rightDrawerOpen: boolean;
   settingsModalOpen: boolean;
   settingsModalHint: string | null;
+  pendingDeleteChatId: string | null;
+  pendingPaperReplacement: PendingPaperReplacement | null;
+  requestedSectionQuery: RequestedSectionQuery | null;
 
   // Transport seam for downstream tickets
   getTransport: () => PaperLensTransport | null;
@@ -81,15 +103,31 @@ export interface WorkspaceContextValue {
   openSettingsModal: (hint?: string | null) => void;
   closeSettingsModal: () => void;
 
-  // Workspace & notebook mutation seams for downstream tickets
+  // Workspace & notebook mutation seams
   createNotebook: () => StudyNotebook;
   selectNotebook: (chatId: string) => void;
+  renameNotebook: (chatId: string, rawTitle: string) => boolean;
+  requestDeleteNotebook: (chatId: string) => void;
+  cancelDeleteNotebook: () => void;
+  confirmDeleteNotebook: () => void;
   updateNotebook: (chatId: string, updater: (nb: StudyNotebook) => StudyNotebook) => void;
   deleteNotebook: (chatId: string) => void;
   setActivePass: (pass: PassNumber) => void;
   cachePaperMetadata: (meta: CachedPaperMetadata) => void;
+
+  // Paper upload, indexed paper selection & replacement seams
+  uploadPaperFiles: (files: FileList | File[], targetChatId?: string) => Promise<void>;
+  selectIndexedPaper: (paperId: string, targetChatId?: string) => void;
+  resolvePaperReplacement: (choice: 'new_notebook' | 'replace_current' | 'cancel') => void;
+
+  // Section Navigator -> Pass 2 seam for Ticket #3
+  selectSectionForPass2: (sectionQuery: string) => void;
+
+  // In-flight & ephemeral feedback seams
   setInFlight: (next: InFlightState | null) => void;
+  cancelInFlight: () => void;
   setChatError: (chatId: string, message: string | null) => void;
+  setChatNotice: (chatId: string, message: string | null) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -98,6 +136,17 @@ export interface WorkspaceProviderProps {
   children: ReactNode;
   fetchImpl?: typeof fetch;
   demoDelayMs?: number;
+}
+
+function getIsDesktopViewport(): boolean {
+  if (typeof window === 'undefined') return true;
+  if (typeof window.matchMedia === 'function') {
+    const mql = window.matchMedia('(min-width: 1024px)');
+    if (typeof mql?.matches === 'boolean') {
+      return mql.matches;
+    }
+  }
+  return window.innerWidth >= 1024;
 }
 
 export function WorkspaceProvider({
@@ -139,19 +188,76 @@ export function WorkspaceProvider({
   const [indexedPapersLoading, setIndexedPapersLoading] = useState(false);
   const [indexedPapersError, setIndexedPapersError] = useState<string | null>(null);
 
-  const [inFlight, setInFlight] = useState<InFlightState | null>(null);
+  const [inFlight, setInFlightState] = useState<InFlightState | null>(null);
   const [chatErrors, setChatErrors] = useState<Record<string, string>>({});
+  const [chatNotices, setChatNotices] = useState<Record<string, string>>({});
 
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => getIsDesktopViewport());
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
+  const [rightDrawerDesktopPref, setRightDrawerDesktopPref] = useState<'auto' | 'open' | 'closed'>(
+    'auto',
+  );
+  const [rightDrawerMobileOpen, setRightDrawerMobileOpen] = useState(false);
+
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [settingsModalHint, setSettingsModalHint] = useState<string | null>(null);
+  const [pendingDeleteChatId, setPendingDeleteChatId] = useState<string | null>(null);
+  const [pendingPaperReplacement, setPendingPaperReplacement] =
+    useState<PendingPaperReplacement | null>(null);
+  const [requestedSectionQuery, setRequestedSectionQuery] =
+    useState<RequestedSectionQuery | null>(null);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+
+  const inFlightRef = useRef(inFlight);
+  inFlightRef.current = inFlight;
+
+  const isDesktopRef = useRef(isDesktop);
+  isDesktopRef.current = isDesktop;
+
   const healthSeqRef = useRef(0);
+  const requestIdRef = useRef(0);
+  const sectionSeqRef = useRef(0);
+
+  const setInFlight = useCallback((next: InFlightState | null) => {
+    inFlightRef.current = next;
+    setInFlightState(next);
+  }, []);
+
+  // Track responsive viewport breakpoint (< 1024px vs >= 1024px)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleViewportChange = () => {
+      const nextDesktop = getIsDesktopViewport();
+      setIsDesktop(nextDesktop);
+      if (nextDesktop) {
+        setMobileSidebarOpen(false);
+        setRightDrawerMobileOpen(false);
+      }
+    };
+
+    window.addEventListener('resize', handleViewportChange);
+
+    let mql: MediaQueryList | null = null;
+    if (typeof window.matchMedia === 'function') {
+      mql = window.matchMedia('(min-width: 1024px)');
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', handleViewportChange);
+      }
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleViewportChange);
+      if (mql && typeof mql.removeEventListener === 'function') {
+        mql.removeEventListener('change', handleViewportChange);
+      }
+    };
+  }, []);
 
   const appendLog = useCallback((entry: ConnectionLogEntry) => {
     setSettings((prev) => {
@@ -216,7 +322,6 @@ export function WorkspaceProvider({
     [],
   );
 
-  // Ensure initial workspace is persisted on first launch
   useEffect(() => {
     persistWorkspace(mode, workspace);
   }, [mode, workspace, persistWorkspace]);
@@ -419,7 +524,7 @@ export function WorkspaceProvider({
 
   const setDemoMode = useCallback(
     (enabled: boolean) => {
-      if (inFlight !== null) return;
+      if (inFlightRef.current !== null) return;
       if (settingsRef.current.demoMode === enabled) return;
 
       const nextMode: WorkspaceMode = enabled ? 'demo' : 'live';
@@ -437,6 +542,9 @@ export function WorkspaceProvider({
       setWorkspace(loaded.data);
       persistWorkspace(nextMode, loaded.data);
       setChatErrors({});
+      setChatNotices({});
+      setPendingDeleteChatId(null);
+      setPendingPaperReplacement(null);
 
       if (enabled) {
         void runHealthCheck(true, '');
@@ -451,7 +559,7 @@ export function WorkspaceProvider({
         setIndexedPapersError(null);
       }
     },
-    [inFlight, persistSettings, persistWorkspace, runHealthCheck],
+    [persistSettings, persistWorkspace, runHealthCheck],
   );
 
   const setAutoPinAccurateAnswers = useCallback(
@@ -481,6 +589,14 @@ export function WorkspaceProvider({
 
   const dismissStorageNotice = useCallback(() => {
     setStorageNotice(null);
+  }, []);
+
+  const setRightDrawerOpen = useCallback((open: boolean) => {
+    if (isDesktopRef.current) {
+      setRightDrawerDesktopPref(open ? 'open' : 'closed');
+    } else {
+      setRightDrawerMobileOpen(open);
+    }
   }, []);
 
   const openSettingsModal = useCallback((hint: string | null = null) => {
@@ -513,6 +629,28 @@ export function WorkspaceProvider({
     });
   }, []);
 
+  const renameNotebook = useCallback((chatId: string, rawTitle: string): boolean => {
+    const trimmed = rawTitle.trim();
+    if (!trimmed) {
+      return false;
+    }
+    const nowIso = new Date().toISOString();
+    setWorkspace((prev) => ({
+      ...prev,
+      chats: prev.chats.map((chat) =>
+        chat.id === chatId
+          ? {
+              ...chat,
+              title: trimmed,
+              hasCustomTitle: true,
+              updatedAt: nowIso,
+            }
+          : chat,
+      ),
+    }));
+    return true;
+  }, []);
+
   const updateNotebook = useCallback(
     (chatId: string, updater: (nb: StudyNotebook) => StudyNotebook) => {
       setWorkspace((prev) => ({
@@ -524,6 +662,7 @@ export function WorkspaceProvider({
   );
 
   const deleteNotebook = useCallback((chatId: string) => {
+    if (inFlightRef.current?.chatId === chatId) return;
     setWorkspace((prev) => {
       const remaining = prev.chats.filter((c) => c.id !== chatId);
       if (remaining.length === 0) {
@@ -546,17 +685,33 @@ export function WorkspaceProvider({
     });
   }, []);
 
-  const setActivePass = useCallback(
-    (pass: PassNumber) => {
-      setWorkspace((prev) => ({
-        ...prev,
-        chats: prev.chats.map((chat) =>
-          chat.id === prev.activeChatId ? { ...chat, currentPass: pass } : chat,
-        ),
-      }));
-    },
-    [],
-  );
+  const requestDeleteNotebook = useCallback((chatId: string) => {
+    if (inFlightRef.current?.chatId === chatId) return;
+    setPendingDeleteChatId(chatId);
+  }, []);
+
+  const cancelDeleteNotebook = useCallback(() => {
+    setPendingDeleteChatId(null);
+  }, []);
+
+  const confirmDeleteNotebook = useCallback(() => {
+    if (!pendingDeleteChatId) return;
+    if (inFlightRef.current?.chatId === pendingDeleteChatId) {
+      setPendingDeleteChatId(null);
+      return;
+    }
+    deleteNotebook(pendingDeleteChatId);
+    setPendingDeleteChatId(null);
+  }, [deleteNotebook, pendingDeleteChatId]);
+
+  const setActivePass = useCallback((pass: PassNumber) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      chats: prev.chats.map((chat) =>
+        chat.id === prev.activeChatId ? { ...chat, currentPass: pass } : chat,
+      ),
+    }));
+  }, []);
 
   const cachePaperMetadata = useCallback((meta: CachedPaperMetadata) => {
     setWorkspace((prev) => ({
@@ -578,11 +733,226 @@ export function WorkspaceProvider({
     });
   }, []);
 
+  const setChatNotice = useCallback((chatId: string, message: string | null) => {
+    setChatNotices((prev) => {
+      if (message === null) {
+        const { [chatId]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [chatId]: message };
+    });
+  }, []);
+
+  const attachOrPromptPaper = useCallback(
+    (chatId: string, paper: PaperAttachmentInput, nowIso = new Date().toISOString()) => {
+      const targetChat = workspaceRef.current.chats.find((c) => c.id === chatId);
+      if (!targetChat) return;
+
+      if (targetChat.messages.length === 0 || targetChat.paperId === paper.paperId) {
+        updateNotebook(chatId, (nb) => applyPaperBinding(nb, paper, { nowIso }));
+      } else {
+        setPendingPaperReplacement({ chatId, paper });
+      }
+    },
+    [updateNotebook],
+  );
+
+  const uploadPaperFiles = useCallback(
+    async (files: FileList | File[], targetChatId?: string) => {
+      if (inFlightRef.current !== null) return;
+      const list = Array.from(files);
+      if (list.length === 0) return;
+
+      const originChatId = targetChatId ?? workspaceRef.current.activeChatId;
+      setChatError(originChatId, null);
+      setChatNotice(originChatId, null);
+
+      const file = list[0];
+      const validationError = validatePdfFile(file);
+      if (validationError) {
+        setChatError(originChatId, validationError);
+        return;
+      }
+
+      if (list.length > 1) {
+        setChatNotice(
+          originChatId,
+          `Multiple files dropped — processing only "${file.name}".`,
+        );
+      }
+
+      if (!settingsRef.current.demoMode && settingsRef.current.baseUrl.trim() === '') {
+        openSettingsModal(
+          'Configure your Colab ngrok URL or enable Demo Mode before uploading a PDF.',
+        );
+        return;
+      }
+
+      const transport = getTransport();
+      if (!transport) {
+        openSettingsModal(
+          'Configure your Colab ngrok URL or enable Demo Mode before uploading a PDF.',
+        );
+        return;
+      }
+
+      const requestId = ++requestIdRef.current;
+      const abortController = new AbortController();
+      const lock: InFlightState = {
+        requestId,
+        chatId: originChatId,
+        operation: 'upload',
+        startedAt: Date.now(),
+        abortController,
+      };
+      setInFlight(lock);
+
+      const getCurrentInFlightRequestId = () => inFlightRef.current?.requestId ?? null;
+
+      try {
+        const res = await transport.uploadPdf(file, { signal: abortController.signal });
+        if (getCurrentInFlightRequestId() !== requestId) {
+          return;
+        }
+
+        setInFlight(null);
+
+        const nowIso = new Date().toISOString();
+        const cachedMeta: CachedPaperMetadata = {
+          paperId: res.paper_id,
+          filename: res.filename,
+          numChunks: res.num_chunks,
+          sections: [...res.sections],
+          cachedAt: nowIso,
+        };
+
+        cachePaperMetadata(cachedMeta);
+        setIndexedPapers((prev) =>
+          prev.includes(res.paper_id) ? prev : [...prev, res.paper_id].sort(),
+        );
+
+        attachOrPromptPaper(originChatId, cachedMeta, nowIso);
+      } catch (err) {
+        if (getCurrentInFlightRequestId() !== requestId) {
+          return;
+        }
+        setInFlight(null);
+
+        if (err instanceof PaperLensApiError && err.code === 'ABORTED') {
+          setChatNotice(originChatId, 'Upload cancelled on client.');
+          return;
+        }
+
+        setChatError(
+          originChatId,
+          err instanceof Error ? err.message : 'Unable to upload PDF. Please try again.',
+        );
+      }
+    },
+    [
+      attachOrPromptPaper,
+      cachePaperMetadata,
+      getTransport,
+      openSettingsModal,
+      setChatError,
+      setChatNotice,
+      setInFlight,
+    ],
+  );
+
+  const selectIndexedPaper = useCallback(
+    (paperId: string, targetChatId?: string) => {
+      if (inFlightRef.current !== null) return;
+      const trimmedId = paperId.trim();
+      if (!trimmedId) return;
+
+      const originChatId = targetChatId ?? workspaceRef.current.activeChatId;
+      setChatError(originChatId, null);
+
+      const cached = workspaceRef.current.paperMetadataCache[trimmedId];
+      const paper: PaperAttachmentInput = cached
+        ? {
+            paperId: cached.paperId,
+            filename: cached.filename,
+            numChunks: cached.numChunks,
+            sections: [...cached.sections],
+          }
+        : {
+            paperId: trimmedId,
+            filename: trimmedId,
+            numChunks: null,
+            sections: [],
+          };
+
+      attachOrPromptPaper(originChatId, paper);
+    },
+    [attachOrPromptPaper, setChatError],
+  );
+
+  const resolvePaperReplacement = useCallback(
+    (choice: 'new_notebook' | 'replace_current' | 'cancel') => {
+      const pending = pendingPaperReplacement;
+      setPendingPaperReplacement(null);
+      if (!pending || choice === 'cancel') return;
+
+      const nowIso = new Date().toISOString();
+      if (choice === 'new_notebook') {
+        const fresh = createNotebookWithPaper(pending.paper, nowIso);
+        setWorkspace((prev) => ({
+          ...prev,
+          activeChatId: fresh.id,
+          chats: [fresh, ...prev.chats],
+        }));
+        return;
+      }
+
+      updateNotebook(pending.chatId, (nb) =>
+        applyPaperBinding(nb, pending.paper, { replaceInPlace: true, nowIso }),
+      );
+    },
+    [pendingPaperReplacement, updateNotebook],
+  );
+
+  const selectSectionForPass2 = useCallback((sectionQuery: string) => {
+    const trimmed = sectionQuery.trim();
+    if (!trimmed) return;
+    const chatId = workspaceRef.current.activeChatId;
+    setWorkspace((prev) => ({
+      ...prev,
+      chats: prev.chats.map((chat) =>
+        chat.id === chatId ? { ...chat, currentPass: 2 } : chat,
+      ),
+    }));
+    setRequestedSectionQuery({
+      chatId,
+      sectionQuery: trimmed,
+      seq: ++sectionSeqRef.current,
+    });
+  }, []);
+
+  const cancelInFlight = useCallback(() => {
+    const current = inFlightRef.current;
+    if (!current) return;
+    setInFlight(null);
+    current.abortController.abort();
+    const notice =
+      current.operation === 'upload'
+        ? 'Upload cancelled on client.'
+        : 'Request cancelled on client. Note: the Colab GPU may finish the previous run before accepting the next request.';
+    setChatNotice(current.chatId, notice);
+  }, [setChatNotice, setInFlight]);
+
   const activeNotebook = useMemo(() => {
     return (
       workspace.chats.find((chat) => chat.id === workspace.activeChatId) ?? workspace.chats[0]
     );
   }, [workspace]);
+
+  const rightDrawerOpen = isDesktop
+    ? rightDrawerDesktopPref === 'auto'
+      ? Boolean(activeNotebook.paperId)
+      : rightDrawerDesktopPref === 'open'
+    : rightDrawerMobileOpen;
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({
@@ -598,12 +968,17 @@ export function WorkspaceProvider({
       indexedPapersError,
       inFlight,
       chatErrors,
+      chatNotices,
       storageNotice,
+      isDesktop,
       sidebarOpen,
       mobileSidebarOpen,
       rightDrawerOpen,
       settingsModalOpen,
       settingsModalHint,
+      pendingDeleteChatId,
+      pendingPaperReplacement,
+      requestedSectionQuery,
       getTransport,
       saveBaseUrl,
       testConnection,
@@ -619,12 +994,22 @@ export function WorkspaceProvider({
       closeSettingsModal,
       createNotebook,
       selectNotebook,
+      renameNotebook,
+      requestDeleteNotebook,
+      cancelDeleteNotebook,
+      confirmDeleteNotebook,
       updateNotebook,
       deleteNotebook,
       setActivePass,
       cachePaperMetadata,
+      uploadPaperFiles,
+      selectIndexedPaper,
+      resolvePaperReplacement,
+      selectSectionForPass2,
       setInFlight,
+      cancelInFlight,
       setChatError,
+      setChatNotice,
     }),
     [
       settings,
@@ -639,12 +1024,17 @@ export function WorkspaceProvider({
       indexedPapersError,
       inFlight,
       chatErrors,
+      chatNotices,
       storageNotice,
+      isDesktop,
       sidebarOpen,
       mobileSidebarOpen,
       rightDrawerOpen,
       settingsModalOpen,
       settingsModalHint,
+      pendingDeleteChatId,
+      pendingPaperReplacement,
+      requestedSectionQuery,
       getTransport,
       saveBaseUrl,
       testConnection,
@@ -653,15 +1043,27 @@ export function WorkspaceProvider({
       setAutoPinAccurateAnswers,
       clearLogs,
       dismissStorageNotice,
+      setRightDrawerOpen,
       openSettingsModal,
       closeSettingsModal,
       createNotebook,
       selectNotebook,
+      renameNotebook,
+      requestDeleteNotebook,
+      cancelDeleteNotebook,
+      confirmDeleteNotebook,
       updateNotebook,
       deleteNotebook,
       setActivePass,
       cachePaperMetadata,
+      uploadPaperFiles,
+      selectIndexedPaper,
+      resolvePaperReplacement,
+      selectSectionForPass2,
+      setInFlight,
+      cancelInFlight,
       setChatError,
+      setChatNotice,
     ],
   );
 

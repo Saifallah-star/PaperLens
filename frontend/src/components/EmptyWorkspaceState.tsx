@@ -1,5 +1,6 @@
-import { FileUp, FlaskConical, Plug, Sparkles } from 'lucide-react';
+import { FlaskConical, Plug, Sparkles } from 'lucide-react';
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { PaperPickerPanel } from './PaperPickerPanel';
 import { Wordmark } from './Wordmark';
 
 const THREE_PASS_STEPS = [
@@ -21,9 +22,9 @@ export function EmptyWorkspaceState() {
   const {
     settings,
     activeNotebook,
-    healthStatus,
     openSettingsModal,
     setDemoMode,
+    setRightDrawerOpen,
   } = useWorkspaceStore();
 
   const isUnconfigured = !settings.demoMode && settings.baseUrl.trim() === '';
@@ -91,17 +92,17 @@ export function EmptyWorkspaceState() {
         </section>
       )}
 
-      {/* Primary paper card (ready state or prompt to connect before uploading) */}
+      {/* Primary paper attachment / ready overview card */}
       <section
         aria-label="Paper workspace overview"
-        className="w-full rounded-2xl border p-6 text-center"
+        className="w-full rounded-2xl border p-6"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--border)',
         }}
       >
         {hasAttachedPaper ? (
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-2 text-center">
             <span
               className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-medium"
               style={{
@@ -122,54 +123,28 @@ export function EmptyWorkspaceState() {
                 ? ` · ${activeNotebook.sections.length} sections`
                 : ''}
             </p>
-            <p className="mt-2 mb-0 max-w-md text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-              Your workspace is connected and ready. Three-Pass triage, Socratic questioning, and
-              synthesis controls will attach directly to this study notebook.
+            <p
+              className="mt-2 mb-0 max-w-md text-xs leading-relaxed"
+              style={{ color: 'var(--muted)' }}
+            >
+              This study notebook is bound to your paper. Inspect sections or switch papers from the
+              Sources &amp; Notes drawer, or begin Pass 1 triage below.
             </p>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-2.5">
-            <div
-              className="flex h-11 w-11 items-center justify-center rounded-full border"
+            <button
+              type="button"
+              onClick={() => setRightDrawerOpen(true)}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors hover:bg-black/[0.02]"
               style={{
                 backgroundColor: 'var(--sidebar-bg)',
                 borderColor: 'var(--border)',
-                color: 'var(--forest)',
+                color: 'var(--text)',
               }}
             >
-              <FileUp className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <p className="m-0 text-sm font-semibold" style={{ color: 'var(--text)' }}>
-              Attach a research paper PDF to begin
-            </p>
-            <p className="m-0 max-w-md text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-              {isUnconfigured
-                ? 'Configure your Colab backend URL or enable Demo Mode first to index a PDF or browse indexed papers.'
-                : healthStatus === 'offline'
-                  ? 'Your configured Colab backend appears offline. Open Backend Settings to verify the ngrok tunnel or switch to Demo Mode.'
-                  : 'Connected to your PaperLens backend. Upload a PDF or select an indexed paper to start Pass 1 triage.'}
-            </p>
-            {(isUnconfigured || healthStatus === 'offline') && (
-              <button
-                type="button"
-                onClick={() =>
-                  openSettingsModal(
-                    isUnconfigured
-                      ? 'Configure your Colab ngrok URL or enable Demo Mode before uploading a PDF.'
-                      : 'Check your Colab ngrok URL and test the connection before uploading.',
-                  )
-                }
-                className="mt-1 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors hover:bg-black/[0.02]"
-                style={{
-                  backgroundColor: 'var(--sidebar-bg)',
-                  borderColor: 'var(--border)',
-                  color: 'var(--text)',
-                }}
-              >
-                Open Backend Settings
-              </button>
-            )}
+              Open Sources &amp; Sections
+            </button>
           </div>
+        ) : (
+          <PaperPickerPanel variant="spacious" idPrefix="empty" />
         )}
       </section>
 
