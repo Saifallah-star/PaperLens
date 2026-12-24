@@ -58,7 +58,7 @@ export function BottomComposer() {
 
     // Route direct answers to active Socratic question through grading unless asking for a hint/command or junk
     const looksLikeHintOrCommand =
-      /\b(hint|clue|stuck|what is|what does|define|explain|illustrate|summarize|synthesize|pass\s*[123]|test me|quiz me|next section)\b|\?/i.test(
+      /\b(hint|clue|stuck|what is|what does|define|explain|illustrate|summarize|synthesize|pass\s*[123]|test me|quiz me|next\s+section|next\s+slice|next\s+part|move\s+on|move\s+to\s+the\s+next|continue|next\s+topic)\b|\?/i.test(
         trimmed,
       ) ||
       /^[\s\W]*(what the fuck|wtf|fuck|shit|damn|asdf|qwerty|lol|hi|hey|hello)[\s\W]*$/i.test(

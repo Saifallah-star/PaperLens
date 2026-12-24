@@ -288,10 +288,14 @@ function isValidNotebook(value: unknown): value is StudyNotebook {
     value.messages.every(isValidChatMessage) &&
     (value.stage === undefined ||
       value.stage === 'no_paper' ||
+      value.stage === 'uploaded' ||
       value.stage === 'triaged' ||
       value.stage === 'reading' ||
       value.stage === 'awaiting_answer' ||
       value.stage === 'synthesized') &&
+    (value.lastSection === undefined ||
+      value.lastSection === null ||
+      typeof value.lastSection === 'string') &&
     (value.coveredSections === undefined || isStringArray(value.coveredSections))
   );
 }

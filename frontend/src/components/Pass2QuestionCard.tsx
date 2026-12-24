@@ -1,6 +1,7 @@
 import { useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 import type { AssistantPass2QuestionMessage } from '../types/paperlens';
 import { formatPagesLabel } from '../utils/pass2';
+import { MathText } from './MathText';
 import { MetricsMicroChip } from './MetricsMicroChip';
 
 export interface Pass2QuestionCardProps {
@@ -31,12 +32,12 @@ export function Pass2QuestionCard({ message }: Pass2QuestionCardProps) {
         </span>
       </div>
 
-      <p
+      <div
         className="font-display m-0 text-[18px] font-bold leading-snug tracking-tight"
         style={{ color: 'var(--text)' }}
       >
-        {output.question}
-      </p>
+        <MathText content={output.question} inline />
+      </div>
 
       <div className="flex items-center justify-between gap-3">
         <button

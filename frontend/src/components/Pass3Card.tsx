@@ -1,5 +1,6 @@
 import { useStudyUi } from '../store/StudyUiContext';
 import type { AssistantPass3Message } from '../types/paperlens';
+import { MathText } from './MathText';
 import { MetricsMicroChip } from './MetricsMicroChip';
 
 export interface Pass3CardProps {
@@ -70,7 +71,7 @@ export function Pass3Card({ message }: Pass3CardProps) {
                     className="m-0 mb-1.5 text-[12.5px] leading-relaxed"
                     style={{ color: 'var(--text)' }}
                   >
-                    &ldquo;{nugget.verbatim_quote}&rdquo;
+                    <MathText content={nugget.verbatim_quote} inline />
                   </blockquote>
                   <span className="font-mono text-[11px]" style={{ color: 'var(--muted)' }}>
                     {meta}

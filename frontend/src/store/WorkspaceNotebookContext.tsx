@@ -1129,10 +1129,11 @@ export function WorkspaceNotebookProvider({
         notebook.pendingQuestion !== null
           ? 'awaiting_answer'
           : notebook.stage ??
-            (notebook.messages.some((m) => m.kind === 'assistant_pass1') ? 'triaged' : 'no_paper');
+            (notebook.messages.some((m) => m.kind === 'assistant_pass1') ? 'triaged' : 'uploaded');
 
       const sessionState: AgentSessionStatePayload = {
         stage: derivedStage,
+        last_section: notebook.lastSection ?? null,
         covered_sections: notebook.coveredSections ?? [],
         pending_question: notebook.pendingQuestion
           ? {
@@ -1229,12 +1230,14 @@ export function WorkspaceNotebookProvider({
                 let pendingQuestion = nb.pendingQuestion;
                 let pinnedNotes = nb.pinnedNotes;
                 let currentPass = nb.currentPass;
+                let lastSection = nb.lastSection ?? null;
                 if (ev.cardType === 'pass1') {
                   currentPass = 1;
                   pendingQuestion = null;
                 } else if (ev.cardType === 'pass2_question') {
                   const p = ev.payload as Pass2QuestionResponse;
                   currentPass = 2;
+                  lastSection = p.section_matched;
                   pendingQuestion = {
                     question: p.output.question,
                     sectionQuery: p.section_matched,
@@ -1274,6 +1277,7 @@ export function WorkspaceNotebookProvider({
                   currentPass,
                   pendingQuestion,
                   pinnedNotes,
+                  lastSection,
                   messages,
                   updatedAt: new Date().toISOString(),
                 };
@@ -1297,6 +1301,7 @@ export function WorkspaceNotebookProvider({
               updateNotebook(originChatId, (nb) => ({
                 ...nb,
                 stage: ev.session_state.stage,
+                lastSection: ev.session_state.last_section ?? nb.lastSection ?? null,
                 coveredSections: ev.session_state.covered_sections,
                 messages: nb.messages.map((m) =>
                   m.id === assistantMsgId && m.kind === 'assistant_agent'
