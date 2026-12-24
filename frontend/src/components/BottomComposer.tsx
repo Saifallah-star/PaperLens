@@ -9,7 +9,12 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import {
+  useDrafts,
+  useSettingsConnection,
+  useUiShell,
+  useWorkspaceNotebooks,
+} from '../store/useWorkspaceStore';
 import type { Difficulty, PassNumber } from '../types/paperlens';
 import { NoticeBanner } from './NoticeBanner';
 
@@ -26,30 +31,28 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{ value: Difficulty; label: string }> = 
 ];
 
 export function BottomComposer() {
+  const { settings } = useSettingsConnection();
+  const { chatErrors, chatNotices, openSettingsModal, setChatError, setChatNotice } = useUiShell();
   const {
-    settings,
-    activeNotebook,
-    inFlight,
-    chatErrors,
-    chatNotices,
     requestedSectionQuery,
     requestedPass3NotesTransfer,
     pass2AnswerDrafts,
     pass3NotesDrafts,
+    setPass2AnswerDraft,
+    setPass3NotesDraft,
+    mergePass3NotesDraft,
+  } = useDrafts();
+  const {
+    activeNotebook,
+    inFlight,
     setActivePass,
     uploadPaperFiles,
     runPass1Triage,
     askPass2Question,
     submitPass2Answer,
     skipPendingQuestion,
-    setPass2AnswerDraft,
-    setPass3NotesDraft,
-    mergePass3NotesDraft,
     runPass3Synthesis,
-    openSettingsModal,
-    setChatError,
-    setChatNotice,
-  } = useWorkspaceStore();
+  } = useWorkspaceNotebooks();
 
   const fileInputId = useId();
   const sectionListboxId = useId();
@@ -530,7 +533,7 @@ export function BottomComposer() {
                     </span>
                   </span>
                   <span
-                    className="shrink-0 font-mono text-[11px] uppercase"
+                    className="shrink-0 text-[11px] font-semibold uppercase"
                     style={{ color: 'var(--oak)' }}
                   >
                     {pendingQuestion.difficulty}

@@ -530,4 +530,90 @@ describe('Paper upload, GET /papers picker, responsive Right Drawer, Section Nav
       expect(screen.getByRole('alert')).toHaveTextContent(/Unable to reach the Colab backend/i);
     });
   });
+
+  it('rejects >50 MB PDFs and renamed non-PDF files without %PDF- header client-side before POST /upload', async () => {
+    configureLiveUrl('https://guard.ngrok-free.dev');
+
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/health')) return jsonResponse(HEALTH_PAYLOAD);
+      if (url.endsWith('/papers')) return jsonResponse({ papers: [] });
+      return jsonResponse({ detail: 'Unexpected upload call' }, 500);
+    });
+
+    render(<App fetchImpl={fetchMock} demoDelayMs={0} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Backend status: Connected/i })).toBeInTheDocument();
+    });
+
+    const fileInput = screen.getByLabelText(/^Upload PDF file$/i);
+
+    // Oversized (>50 MB) PDF rejected without hitting /upload
+    const hugePdf = new File(['%PDF-1.4 content'], 'giant-thesis.pdf', {
+      type: 'application/pdf',
+    });
+    Object.defineProperty(hugePdf, 'size', { value: 50 * 1024 * 1024 + 1 });
+    fireEvent.change(fileInput, { target: { files: [hugePdf] } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/50 MB/i);
+
+    // Renamed plain-text file with .pdf extension rejected by %PDF- header check without hitting /upload
+    const fakePdf = new File(['<html>Not a PDF document</html>'], 'renamed-html.pdf', {
+      type: 'application/pdf',
+    });
+    fireEvent.change(fileInput, { target: { files: [fakePdf] } });
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/%PDF-/i);
+    });
+
+    const uploadCalls = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/upload'));
+    expect(uploadCalls).toHaveLength(0);
+  });
+
+  it('persists uploaded Demo Mode papers across page reload without 404 on Pass 1/2/3', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>();
+
+    const { unmount } = render(<App fetchImpl={fetchMock} demoDelayMs={0} />);
+
+    await user.click(screen.getByRole('button', { name: /Try Offline Demo Mode/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: /Attention Is All You Need\.pdf/i }),
+      ).toBeInTheDocument();
+    });
+
+    // Create fresh demo notebook and upload a custom Demo Mode PDF
+    await user.click(screen.getByRole('button', { name: /New Study Notebook/i }));
+    const fileInput = screen.getByLabelText(/^Upload PDF file$/i);
+    const demoPdf = new File(['%PDF-1.4 demo content'], 'Vision Transformers.pdf', {
+      type: 'application/pdf',
+    });
+    await user.upload(fileInput, demoPdf);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Vision Transformers.pdf' })).toBeInTheDocument();
+    });
+
+    // Full reload (unmount + remount)
+    unmount();
+    render(<App fetchImpl={fetchMock} demoDelayMs={0} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Vision Transformers.pdf' })).toBeInTheDocument();
+    });
+
+    // Uploaded paper must still appear in GET /papers list inside drawer and succeed on Pass 1 (no 404)
+    const drawer = screen.getByRole('complementary', { name: /Sources and study notes/i });
+    await waitFor(() => {
+      expect(within(drawer).getByText(/vision_transformers · 6 sections/i)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Run Triage/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Pass 1 · Triage & Context/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

@@ -24,7 +24,7 @@ export function Pass3Card({ message }: Pass3CardProps) {
         style={{ borderColor: 'var(--border)' }}
       >
         <span
-          className="font-mono text-[11px] font-semibold tracking-wider uppercase"
+          className="text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--oak)' }}
         >
           Pass 3 · Synthesis &amp; Memory

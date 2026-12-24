@@ -14,6 +14,7 @@ import type {
   RequestOptions,
   UploadResponse,
 } from '../types/paperlens';
+import { createId } from '../utils/id';
 import { PaperLensApiError } from './paperlensClient';
 
 export const DEMO_SEED_PAPER: CachedPaperMetadata = {
@@ -50,14 +51,8 @@ interface DemoPaperRecord {
 export interface DemoClientOptions {
   delayMs?: number;
   initialPaperIds?: string[];
+  initialPapers?: CachedPaperMetadata[];
   onLog?: (entry: ConnectionLogEntry) => void;
-}
-
-function createLogId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `demo_log_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function slugifyPaperId(filename: string): string {
@@ -119,6 +114,17 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
     ],
   ]);
 
+  for (const meta of options.initialPapers ?? []) {
+    if (!registry.has(meta.paperId)) {
+      registry.set(meta.paperId, {
+        paperId: meta.paperId,
+        filename: meta.filename || `${meta.paperId}.pdf`,
+        numChunks: meta.numChunks ?? 42,
+        sections: meta.sections.length > 0 ? [...meta.sections] : [...DEFAULT_UPLOADED_SECTIONS],
+      });
+    }
+  }
+
   for (const id of options.initialPaperIds ?? []) {
     if (!registry.has(id)) {
       registry.set(id, {
@@ -140,7 +146,7 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
   ) {
     if (!options.onLog) return;
     options.onLog({
-      id: createLogId(),
+      id: createId('demo_log'),
       timestamp: new Date().toISOString(),
       method,
       endpoint: `${endpoint} [demo]`,

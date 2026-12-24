@@ -1,4 +1,4 @@
-import { formatCitationLabel } from '../components/CitationPill';
+import { formatCitationLabel } from './citation';
 import type {
   AssistantPass1Message,
   AssistantPass2GradeMessage,
@@ -47,15 +47,45 @@ export function sanitizeExportSlug(title: string): string {
   return normalized || DEFAULT_EXPORT_SLUG;
 }
 
+function escapeHtmlTags(text: string): string {
+  return text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function sanitizeMarkdownText(text: string): string {
+  return escapeHtmlTags(text.replace(/\r\n?/g, '\n')).replace(/`/g, '\\`');
+}
+
+function sanitizeMarkdownInline(text: string): string {
+  return sanitizeMarkdownText(text).replace(/\n+/g, ' ').trim();
+}
+
+function formatMarkdownCodeSpan(text: string): string {
+  const cleaned = escapeHtmlTags(text.replace(/\r?\n+/g, ' ').trim());
+  const backtickRuns = cleaned.match(/`+/g);
+  if (!backtickRuns) {
+    return `\`${cleaned}\``;
+  }
+  const maxRun = backtickRuns.reduce((max, run) => Math.max(max, run.length), 0);
+  const fence = '`'.repeat(maxRun + 1);
+  const needsPadding =
+    cleaned.startsWith('`') ||
+    cleaned.endsWith('`') ||
+    cleaned.startsWith(' ') ||
+    cleaned.endsWith(' ');
+  return needsPadding ? `${fence} ${cleaned} ${fence}` : `${fence}${cleaned}${fence}`;
+}
+
 function formatBlockquoteWithCitation(
   quote: string,
   citation: Citation,
   indent = '',
 ): string {
   const trimmedQuote = quote.trim();
-  const quoteLines = trimmedQuote ? trimmedQuote.split(/\r?\n/) : ['(No verbatim quote provided)'];
+  const quoteLines = trimmedQuote
+    ? sanitizeMarkdownText(trimmedQuote).split('\n')
+    : ['(No verbatim quote provided)'];
   const formattedQuote = quoteLines.map((line) => `${indent}> ${line}`).join('\n');
-  const citationTag = `[${formatCitationLabel(citation)}]`;
+  const citationTag = `[${sanitizeMarkdownInline(formatCitationLabel(citation))}]`;
   return `${formattedQuote}\n${indent}> — ${citationTag}`;
 }
 
@@ -65,7 +95,7 @@ function formatPass1Run(message: AssistantPass1Message, subHeadingPrefix: string
 
   parts.push(`${subHeadingPrefix} Prerequisites`);
   if (output.prerequisites.length > 0) {
-    parts.push(output.prerequisites.map((item) => `- ${item}`).join('\n'));
+    parts.push(output.prerequisites.map((item) => `- ${sanitizeMarkdownInline(item)}`).join('\n'));
   } else {
     parts.push('*None extracted*');
   }
@@ -74,7 +104,7 @@ function formatPass1Run(message: AssistantPass1Message, subHeadingPrefix: string
   if (output.claims_with_quotes.length > 0) {
     const claims = output.claims_with_quotes.map((entry, idx) => {
       const blockquote = formatBlockquoteWithCitation(entry.verbatim_quote, entry.citation, '   ');
-      return `${idx + 1}. ${entry.claim}\n\n${blockquote}`;
+      return `${idx + 1}. ${sanitizeMarkdownInline(entry.claim)}\n\n${blockquote}`;
     });
     parts.push(claims.join('\n\n'));
   } else {
@@ -83,7 +113,7 @@ function formatPass1Run(message: AssistantPass1Message, subHeadingPrefix: string
 
   parts.push(`${subHeadingPrefix} Assumptions`);
   if (output.assumptions.length > 0) {
-    parts.push(output.assumptions.map((item) => `- ${item}`).join('\n'));
+    parts.push(output.assumptions.map((item) => `- ${sanitizeMarkdownInline(item)}`).join('\n'));
   } else {
     parts.push('*None extracted*');
   }
@@ -91,7 +121,7 @@ function formatPass1Run(message: AssistantPass1Message, subHeadingPrefix: string
   parts.push(`${subHeadingPrefix} Five Cs Draft`);
   const fiveCsLines = FIVE_CS_LABELS.map(({ key, label }) => {
     const value = output.five_cs_draft[key]?.trim();
-    return `- **${label}:** ${value || '*None extracted*'}`;
+    return `- **${label}:** ${value ? sanitizeMarkdownInline(value) : '*None extracted*'}`;
   });
   parts.push(fiveCsLines.join('\n'));
 
@@ -141,12 +171,13 @@ function formatPass2Item(item: Pass2ExportItem, index: number): string {
   const { questionMsg, gradeMsg } = item;
   const parts: string[] = [`### Question ${index + 1}`];
 
-  const section =
+  const section = sanitizeMarkdownInline(
     questionMsg?.sectionMatched ||
-    gradeMsg?.sectionMatched ||
-    questionMsg?.sectionQuery ||
-    gradeMsg?.sectionQuery ||
-    'Unknown section';
+      gradeMsg?.sectionMatched ||
+      questionMsg?.sectionQuery ||
+      gradeMsg?.sectionQuery ||
+      'Unknown section',
+  );
   const pagesLabel = questionMsg ? formatPagesLabel(questionMsg.pages) : null;
   const metaLines: string[] = [
     `- **Section:** ${pagesLabel ? `${section} (${pagesLabel})` : section}`,
@@ -156,17 +187,19 @@ function formatPass2Item(item: Pass2ExportItem, index: number): string {
   }
   parts.push(metaLines.join('\n'));
 
-  const questionText = questionMsg?.output.question ?? gradeMsg?.question ?? '';
+  const questionText = sanitizeMarkdownInline(
+    questionMsg?.output.question ?? gradeMsg?.question ?? '',
+  );
   parts.push(`**Question:** ${questionText}`);
 
   if (gradeMsg) {
     const verdict = getPass2GradeVerdict(gradeMsg.output);
-    parts.push(`**Your Answer:** ${gradeMsg.studentAnswer}`);
+    parts.push(`**Your Answer:** ${sanitizeMarkdownInline(gradeMsg.studentAnswer)}`);
     parts.push(`**Score:** ${gradeMsg.output.accuracy_score}/100 — **${verdict.label}**`);
 
     if (gradeMsg.output.missing_points.length > 0) {
       const missingBullets = gradeMsg.output.missing_points
-        .map((point) => `- ${point}`)
+        .map((point) => `- ${sanitizeMarkdownInline(point)}`)
         .join('\n');
       parts.push(`**Missing Points:**\n${missingBullets}`);
     } else {
@@ -197,7 +230,7 @@ function formatPass3Run(message: AssistantPass3Message, subHeadingPrefix: string
         nugget.citation,
         '   ',
       );
-      return `${idx + 1}. ${nugget.takeaway}\n\n${blockquote}`;
+      return `${idx + 1}. ${sanitizeMarkdownInline(nugget.takeaway)}\n\n${blockquote}`;
     });
     parts.push(nuggets.join('\n\n'));
   } else {
@@ -206,21 +239,23 @@ function formatPass3Run(message: AssistantPass3Message, subHeadingPrefix: string
 
   parts.push(`${subHeadingPrefix} Open Questions`);
   if (output.open_questions.length > 0) {
-    parts.push(output.open_questions.map((q) => `- ${q}`).join('\n'));
+    parts.push(output.open_questions.map((q) => `- ${sanitizeMarkdownInline(q)}`).join('\n'));
   } else {
     parts.push('*None extracted*');
   }
 
   parts.push(`${subHeadingPrefix} Linked Concepts`);
   if (output.linked_concepts.length > 0) {
-    parts.push(output.linked_concepts.map((concept) => `\`${concept}\``).join(', '));
+    parts.push(output.linked_concepts.map((concept) => formatMarkdownCodeSpan(concept)).join(', '));
   } else {
     parts.push('*None extracted*');
   }
 
   parts.push(`${subHeadingPrefix} Counter-Perspectives`);
   if (output.counter_perspectives.length > 0) {
-    parts.push(output.counter_perspectives.map((item) => `- ${item}`).join('\n'));
+    parts.push(
+      output.counter_perspectives.map((item) => `- ${sanitizeMarkdownInline(item)}`).join('\n'),
+    );
   } else {
     parts.push('*None extracted*');
   }
@@ -235,15 +270,17 @@ export function exportNotebookToMarkdown(
   const sections: string[] = [];
 
   // Title & Metadata Header
-  const headerMeta: string[] = [`- **Exported:** ${exportedAt}`];
+  const headerMeta: string[] = [`- **Exported:** ${sanitizeMarkdownInline(exportedAt)}`];
   if (notebook.paperId !== null) {
-    headerMeta.push(`- **Paper:** ${notebook.filename ?? notebook.paperId}`);
-    headerMeta.push(`- **Paper ID:** \`${notebook.paperId}\``);
+    headerMeta.push(
+      `- **Paper:** ${sanitizeMarkdownInline(notebook.filename ?? notebook.paperId)}`,
+    );
+    headerMeta.push(`- **Paper ID:** ${formatMarkdownCodeSpan(notebook.paperId)}`);
     if (notebook.numChunks !== null) {
       headerMeta.push(`- **Chunks:** ${notebook.numChunks}`);
     }
   }
-  sections.push(`# ${notebook.title}\n\n${headerMeta.join('\n')}`);
+  sections.push(`# ${sanitizeMarkdownInline(notebook.title)}\n\n${headerMeta.join('\n')}`);
 
   // Pass 1: Triage & Context
   const pass1Runs = notebook.messages.filter(
@@ -269,7 +306,9 @@ export function exportNotebookToMarkdown(
 
   // Pinned Verified Notes
   if (notebook.pinnedNotes.length > 0) {
-    const bullets = notebook.pinnedNotes.map((note) => `- ${note.text}`).join('\n');
+    const bullets = notebook.pinnedNotes
+      .map((note) => `- ${sanitizeMarkdownInline(note.text)}`)
+      .join('\n');
     sections.push(`## Pinned Verified Notes\n\n${bullets}`);
   }
 
@@ -294,7 +333,10 @@ export function exportNotebookToMarkdown(
   );
   if (notices.length > 0) {
     const noticeLines = notices
-      .map((notice) => `- \`${notice.createdAt}\` — ${notice.text}`)
+      .map(
+        (notice) =>
+          `- ${formatMarkdownCodeSpan(notice.createdAt)} — ${sanitizeMarkdownInline(notice.text)}`,
+      )
       .join('\n');
     sections.push(`## Session Notes\n\n${noticeLines}`);
   }

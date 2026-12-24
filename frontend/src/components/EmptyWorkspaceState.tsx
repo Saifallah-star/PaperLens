@@ -1,5 +1,9 @@
 import { FlaskConical, Plug, Sparkles } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import {
+  useSettingsConnection,
+  useUiShell,
+  useWorkspaceNotebooks,
+} from '../store/useWorkspaceStore';
 import { PaperPickerPanel } from './PaperPickerPanel';
 import { Wordmark } from './Wordmark';
 
@@ -19,14 +23,9 @@ const THREE_PASS_STEPS = [
 ] as const;
 
 export function EmptyWorkspaceState() {
-  const {
-    settings,
-    activeNotebook,
-    inFlight,
-    openSettingsModal,
-    setDemoMode,
-    setRightDrawerOpen,
-  } = useWorkspaceStore();
+  const { settings, setDemoMode } = useSettingsConnection();
+  const { openSettingsModal, setRightDrawerOpen } = useUiShell();
+  const { activeNotebook, inFlight } = useWorkspaceNotebooks();
 
   const isUnconfigured = !settings.demoMode && settings.baseUrl.trim() === '';
   const hasAttachedPaper = Boolean(activeNotebook.paperId);
@@ -107,7 +106,7 @@ export function EmptyWorkspaceState() {
         {hasAttachedPaper ? (
           <div className="flex flex-col items-center gap-2 text-center">
             <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-medium"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
               style={{
                 backgroundColor: 'var(--forest-tint)',
                 color: 'var(--forest-dark)',
@@ -163,7 +162,7 @@ export function EmptyWorkspaceState() {
             }}
           >
             <p
-              className="m-0 font-mono text-[11px] font-semibold"
+              className="m-0 text-[11px] font-semibold"
               style={{ color: 'var(--forest)' }}
             >
               {step.pass}

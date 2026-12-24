@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import { BackendSettingsModal } from './components/BackendSettingsModal';
 import { BottomComposer } from './components/BottomComposer';
 import { ChatTimeline } from './components/ChatTimeline';
@@ -11,7 +11,12 @@ import { PaperReplacementModal } from './components/PaperReplacementModal';
 import { RightDrawerShell } from './components/RightDrawerShell';
 import { Sidebar } from './components/Sidebar';
 import { TopHeaderBar } from './components/TopHeaderBar';
-import { WorkspaceProvider, useWorkspaceStore } from './store/useWorkspaceStore';
+import {
+  WorkspaceProvider,
+  useSettingsConnection,
+  useUiShell,
+  useWorkspaceNotebooks,
+} from './store/useWorkspaceStore';
 
 interface WorkspaceShellProps {
   onSelectSection?: (sectionQuery: string) => void;
@@ -76,12 +81,14 @@ function UploadInFlightBanner({
 function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
   const {
     settings,
-    activeNotebook,
-    inFlight,
+    healthStatus,
+    healthError,
     storageNotice,
     dismissStorageNotice,
-    cancelInFlight,
-  } = useWorkspaceStore();
+    retryConnection,
+  } = useSettingsConnection();
+  const { openSettingsModal } = useUiShell();
+  const { activeNotebook, inFlight, cancelInFlight } = useWorkspaceNotebooks();
 
   const isUploadingInActive =
     inFlight?.chatId === activeNotebook.id && inFlight.operation === 'upload';
@@ -90,6 +97,8 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
     inFlight.chatId === activeNotebook.id &&
     inFlight.operation !== 'upload';
   const showTimeline = activeNotebook.messages.length > 0 || isInferenceInActive;
+  const showTopOfflineBanner =
+    !settings.demoMode && healthStatus === 'offline' && activeNotebook.paperId !== null;
 
   return (
     <div
@@ -102,7 +111,7 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
         <TopHeaderBar />
 
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8">
-          {(storageNotice || isUploadingInActive) && (
+          {(storageNotice || showTopOfflineBanner || isUploadingInActive) && (
             <div className="mx-auto w-full max-w-[780px] space-y-2 px-4 pt-3 sm:px-6">
               {storageNotice && (
                 <NoticeBanner
@@ -110,6 +119,48 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
                   tone="info"
                   onDismiss={dismissStorageNotice}
                 />
+              )}
+              {showTopOfflineBanner && (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+                  style={{
+                    backgroundColor: 'var(--rust-tint)',
+                    borderColor: 'var(--rust)',
+                    color: 'var(--rust)',
+                  }}
+                >
+                  <span>
+                    {healthError ??
+                      'Colab backend is offline. Retry the connection or update Backend Settings.'}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void retryConnection()}
+                      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--rust)',
+                        color: 'var(--rust)',
+                      }}
+                    >
+                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                      Retry Connection
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openSettingsModal()}
+                      className="rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--rust)',
+                        color: 'var(--rust)',
+                      }}
+                    >
+                      Backend Settings
+                    </button>
+                  </div>
+                </div>
               )}
               {isUploadingInActive && inFlight && (
                 <UploadInFlightBanner

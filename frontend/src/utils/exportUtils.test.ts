@@ -464,6 +464,65 @@ describe('exportNotebookToMarkdown', () => {
     expect(md).toContain('2026-04-10T10:09:00.000Z');
     expect(md).toContain('Switched active paper to LoRA.pdf');
   });
+
+  it('neutralizes raw HTML tags and escapes backticks and embedded newlines in Markdown output', () => {
+    const notebook = makeNotebook({
+      title: 'Title <img src=x onerror=alert(1)>\n# Injected Heading',
+      paperId: 'paper_`evil`<script>',
+      filename: 'Paper <svg onload=alert(1)>.pdf',
+      pinnedNotes: [
+        {
+          id: 'n_xss',
+          text: 'Note with <script>alert(1)</script> and `code`\n## Fake Section',
+          createdAt: '2026-04-10T10:05:00.000Z',
+        },
+      ],
+      messages: [
+        {
+          id: 'a_p3_xss',
+          createdAt: '2026-04-10T10:10:00.000Z',
+          kind: 'assistant_pass3',
+          verifiedStudentNotes: '- Note',
+          output: {
+            research_nuggets: [
+              {
+                takeaway: 'Takeaway with <img onerror=xss> and `tick`',
+                verbatim_quote: 'Quote <b>bold</b> and ```fenced```',
+                citation: { verified: true, page: 2, section: 'Sec <1>' },
+              },
+            ],
+            open_questions: ['Question with <iframe src="evil">?'],
+            linked_concepts: ['concept`with`ticks', 'tag<script>'],
+            counter_perspectives: ['Counter <a href="javascript:1">link</a>'],
+          },
+          metrics: SAMPLE_METRICS,
+        },
+      ],
+    });
+
+    const md = exportNotebookToMarkdown(notebook, '2026-04-10T12:00:00.000Z');
+
+    // No raw HTML tags survive anywhere in the Markdown export
+    expect(md).not.toContain('<img');
+    expect(md).not.toContain('<script>');
+    expect(md).not.toContain('<svg');
+    expect(md).not.toContain('<iframe');
+    expect(md).not.toContain('<a href');
+    expect(md).not.toContain('<b>');
+
+    // Neutralized HTML entities are preserved as readable text
+    expect(md).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(md).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+
+    // Embedded newlines in title/notes cannot inject new Markdown headings
+    expect(md).not.toMatch(/^# Injected Heading/m);
+    expect(md).not.toMatch(/^## Fake Section/m);
+
+    // Backticks inside inline text are escaped, and backticks inside code spans use safe multi-backtick fencing
+    expect(md).toContain('\\`code\\`');
+    expect(md).toContain('\\`\\`\\`fenced\\`\\`\\`');
+    expect(md).toContain('``concept`with`ticks``');
+  });
 });
 
 describe('triggerFileDownload', () => {

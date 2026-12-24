@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 
 export function ConfirmDiscardDraftModal() {
-  const { pendingSectionSwitch, cancelSectionSwitch, confirmSectionSwitch } = useWorkspaceStore();
+  const { pendingSectionSwitch, cancelSectionSwitch, confirmSectionSwitch } =
+    useWorkspaceNotebooks();
 
   const titleId = useId();
   const descriptionId = useId();

@@ -9,7 +9,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import {
+  useSettingsConnection,
+  useUiShell,
+  useWorkspaceNotebooks,
+} from '../store/useWorkspaceStore';
 import type { BackendConnectionStatus, StudyNotebook } from '../types/paperlens';
 import { filterAndGroupNotebooks } from '../utils/notebook';
 import { Wordmark } from './Wordmark';
@@ -31,26 +35,27 @@ function getStatusVisuals(status: BackendConnectionStatus) {
 }
 
 export function Sidebar() {
+  const { healthStatus, healthData } = useSettingsConnection();
   const {
-    workspace,
-    activeNotebook,
-    healthStatus,
-    healthData,
-    inFlight,
     isDesktop,
     sidebarOpen,
     mobileSidebarOpen,
     settingsModalOpen,
-    pendingDeleteChatId,
-    pendingPaperReplacement,
     setSidebarOpen,
     setMobileSidebarOpen,
+    openSettingsModal,
+  } = useUiShell();
+  const {
+    workspace,
+    activeNotebook,
+    inFlight,
+    pendingDeleteChatId,
+    pendingPaperReplacement,
     createNotebook,
     selectNotebook,
     renameNotebook,
     requestDeleteNotebook,
-    openSettingsModal,
-  } = useWorkspaceStore();
+  } = useWorkspaceNotebooks();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
@@ -197,7 +202,7 @@ export function Sidebar() {
                     {chat.paperId}
                   </span>
                   <span
-                    className="shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+                    className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
                     style={{
                       backgroundColor: 'var(--forest-tint)',
                       color: 'var(--forest)',

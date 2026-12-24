@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef } from 'react';
 import { FilePlus2, RefreshCw, X } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 
 export function PaperReplacementModal() {
-  const { workspace, pendingPaperReplacement, resolvePaperReplacement } = useWorkspaceStore();
+  const { workspace, pendingPaperReplacement, resolvePaperReplacement } = useWorkspaceNotebooks();
 
   const titleId = useId();
   const descriptionId = useId();

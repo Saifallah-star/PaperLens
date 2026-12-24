@@ -894,4 +894,74 @@ describe('Pass 2: Socratic Deep Read, Rubric Grading & Completed Passes', () => 
     ).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('disables Section Navigator triggers while inFlight !== null so pendingQuestion and Answer draft cannot be wiped mid-request', async () => {
+    const user = userEvent.setup();
+    configureLiveUrl('https://section-guard.ngrok-free.dev');
+    seedAttachedNotebook();
+
+    let resolveGrade!: (res: Response) => void;
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/health')) return jsonResponse(HEALTH_PAYLOAD);
+      if (url.endsWith('/papers')) return jsonResponse({ papers: ['transformer_paper'] });
+      if (url.endsWith('/pass2/question')) {
+        return jsonResponse({
+          section_matched: '3.2.1 Scaled Dot-Product Attention',
+          pages: [4],
+          output: {
+            question: 'Why scale dot products by 1/sqrt(d_k)?',
+            difficulty_level: 'medium',
+          },
+          metrics: BASE_METRICS,
+        });
+      }
+      if (url.endsWith('/pass2/grade')) {
+        return new Promise<Response>((resolve) => {
+          resolveGrade = resolve;
+        });
+      }
+      return jsonResponse({ detail: 'Not found' }, 404);
+    });
+
+    render(<App fetchImpl={fetchMock} demoDelayMs={0} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Backend status: Connected/i })).toBeInTheDocument();
+    });
+
+    const composer = screen.getByRole('region', { name: /Reading pass composer/i });
+    const drawer = screen.getByRole('complementary', { name: /Sources and study notes/i });
+
+    // Select section and ask question to enter Answer Mode
+    await user.click(
+      within(drawer).getByRole('button', { name: '3.2.1 Scaled Dot-Product Attention' }),
+    );
+    await user.click(within(composer).getByRole('button', { name: /Ask Question/i }));
+
+    await waitFor(() => {
+      expect(within(composer).getByRole('button', { name: /Submit Answer/i })).toBeInTheDocument();
+    });
+
+    const answerInput = within(composer).getByPlaceholderText(/Explain in your own words/i);
+    await user.type(answerInput, 'Preserved draft during grade failure');
+    await user.click(within(composer).getByRole('button', { name: /Submit Answer/i }));
+
+    // While pass2_grade is inFlight, Section Navigator buttons MUST be disabled
+    const introSectionButton = within(drawer).getByRole('button', { name: '1 Introduction' });
+    expect(introSectionButton).toBeDisabled();
+
+    // Fail the in-flight grade request -> pendingQuestion and draft remain preserved
+    resolveGrade(jsonResponse({ detail: 'Grade schema error' }, 500));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Grade schema error/i);
+    });
+    expect(within(composer).getByRole('button', { name: /Submit Answer/i })).toBeInTheDocument();
+    expect(within(composer).getByPlaceholderText(/Explain in your own words/i)).toHaveValue(
+      'Preserved draft during grade failure',
+    );
+    // Section Navigator re-enables once inFlight clears
+    expect(introSectionButton).toBeEnabled();
+  });
 });

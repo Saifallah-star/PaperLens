@@ -13,6 +13,16 @@ import type {
   RequestOptions,
   UploadResponse,
 } from '../types/paperlens';
+import { createId } from '../utils/id';
+import {
+  isValidHealthResponse,
+  isValidPapersResponse,
+  isValidPass1Response,
+  isValidPass2GradeResponse,
+  isValidPass2QuestionResponse,
+  isValidPass3Response,
+  isValidUploadResponse,
+} from '../utils/validators';
 
 export const ENDPOINT_TIMEOUTS_MS = {
   health: 15_000,
@@ -24,6 +34,7 @@ export const ENDPOINT_TIMEOUTS_MS = {
 export type ApiErrorCode =
   | 'INVALID_URL'
   | 'INTERSTITIAL'
+  | 'INVALID_RESPONSE'
   | 'TIMEOUT'
   | 'ABORTED'
   | 'NETWORK'
@@ -69,6 +80,29 @@ export function normalizeBaseUrl(rawUrl: string): string {
     });
   }
 
+  if (parsed.username !== '' || parsed.password !== '') {
+    throw new PaperLensApiError(
+      'Backend URL must not include embedded credentials (username or password).',
+      {
+        code: 'INVALID_URL',
+      },
+    );
+  }
+
+  if (
+    parsed.search !== '' ||
+    parsed.hash !== '' ||
+    trimmed.includes('?') ||
+    trimmed.includes('#')
+  ) {
+    throw new PaperLensApiError(
+      'Backend URL must not include query parameters (?) or URL fragments (#).',
+      {
+        code: 'INVALID_URL',
+      },
+    );
+  }
+
   return trimmed.replace(/\/+$/, '');
 }
 
@@ -108,13 +142,6 @@ function looksLikeHtml(contentType: string, rawText: string): boolean {
   return head.startsWith('<!doctype html') || head.startsWith('<html') || head.startsWith('<body');
 }
 
-function createLogId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `log_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
 export interface HttpClientOptions {
   baseUrl: string;
   fetchImpl?: typeof fetch;
@@ -130,6 +157,7 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
     method: 'GET' | 'POST';
     endpoint: string;
     timeoutMs: number;
+    validate: (payload: unknown) => payload is T;
     body?: BodyInit;
     isJsonBody?: boolean;
     signal?: AbortSignal;
@@ -165,7 +193,7 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
     const emitLog = (status: number | null, ok: boolean, detail?: string) => {
       if (!options.onLog) return;
       options.onLog({
-        id: createLogId(),
+        id: createId('log'),
         timestamp: new Date().toISOString(),
         method: config.method,
         endpoint: config.endpoint,
@@ -200,10 +228,9 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
           });
         }
 
+        let parsed: unknown;
         try {
-          const parsed = JSON.parse(rawText) as T;
-          emitLog(response.status, true);
-          return parsed;
+          parsed = JSON.parse(rawText);
         } catch {
           const message =
             'Received a non-JSON response from the backend. Verify the ngrok tunnel URL in Backend Settings.';
@@ -214,6 +241,19 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
             detail: message,
           });
         }
+
+        if (!config.validate(parsed)) {
+          const message = `Received a malformed response from ${config.endpoint}. Verify your PaperLens backend URL and API version.`;
+          emitLog(response.status, false, message);
+          throw new PaperLensApiError(message, {
+            code: 'INVALID_RESPONSE',
+            status: response.status,
+            detail: message,
+          });
+        }
+
+        emitLog(response.status, true);
+        return parsed;
       }
 
       let extractedDetail: string | null = null;
@@ -288,6 +328,7 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
         method: 'GET',
         endpoint: '/health',
         timeoutMs: ENDPOINT_TIMEOUTS_MS.health,
+        validate: isValidHealthResponse,
         signal: reqOptions?.signal,
       });
     },
@@ -297,6 +338,7 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
         method: 'GET',
         endpoint: '/papers',
         timeoutMs: ENDPOINT_TIMEOUTS_MS.papers,
+        validate: isValidPapersResponse,
         signal: reqOptions?.signal,
       });
     },
@@ -308,6 +350,7 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
         method: 'POST',
         endpoint: '/upload',
         timeoutMs: ENDPOINT_TIMEOUTS_MS.upload,
+        validate: isValidUploadResponse,
         body: formData,
         isJsonBody: false,
         signal: reqOptions?.signal,
@@ -319,6 +362,7 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
         method: 'POST',
         endpoint: '/pass1/analyze',
         timeoutMs: ENDPOINT_TIMEOUTS_MS.inference,
+        validate: isValidPass1Response,
         body: JSON.stringify({ paper_id: paperId }),
         isJsonBody: true,
         signal: reqOptions?.signal,
@@ -330,6 +374,7 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
         method: 'POST',
         endpoint: '/pass2/question',
         timeoutMs: ENDPOINT_TIMEOUTS_MS.inference,
+        validate: isValidPass2QuestionResponse,
         body: JSON.stringify(payload),
         isJsonBody: true,
         signal: reqOptions?.signal,
@@ -341,6 +386,7 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
         method: 'POST',
         endpoint: '/pass2/grade',
         timeoutMs: ENDPOINT_TIMEOUTS_MS.inference,
+        validate: isValidPass2GradeResponse,
         body: JSON.stringify(payload),
         isJsonBody: true,
         signal: reqOptions?.signal,
@@ -352,6 +398,7 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
         method: 'POST',
         endpoint: '/pass3/synthesize',
         timeoutMs: ENDPOINT_TIMEOUTS_MS.inference,
+        validate: isValidPass3Response,
         body: JSON.stringify(payload),
         isJsonBody: true,
         signal: reqOptions?.signal,

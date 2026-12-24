@@ -39,6 +39,28 @@ describe('normalizeBaseUrl', () => {
       expect((error as PaperLensApiError).code).toBe('INVALID_URL');
     }
   });
+
+  it('rejects URLs with embedded credentials, query parameters, or hash fragments', () => {
+    const invalidUrls = [
+      'https://user:secret@demo.ngrok-free.dev',
+      'https://user@demo.ngrok-free.dev',
+      'https://:secret@demo.ngrok-free.dev',
+      'https://demo.ngrok-free.dev?token=123',
+      'https://demo.ngrok-free.dev/?',
+      'https://demo.ngrok-free.dev#section',
+      'https://demo.ngrok-free.dev/#',
+    ];
+
+    for (const candidate of invalidUrls) {
+      try {
+        normalizeBaseUrl(candidate);
+        expect.unreachable(`Expected normalizeBaseUrl("${candidate}") to throw`);
+      } catch (error) {
+        expect(error).toBeInstanceOf(PaperLensApiError);
+        expect((error as PaperLensApiError).code).toBe('INVALID_URL');
+      }
+    }
+  });
 });
 
 describe('parseFastApiDetail', () => {
@@ -253,5 +275,47 @@ describe('createHttpPaperLensClient', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('rejects malformed JSON response shapes per endpoint with an INVALID_RESPONSE PaperLensApiError', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ status: 'ok' })) // missing health fields
+      .mockResolvedValueOnce(jsonResponse({ papers: [123] })) // non-string papers
+      .mockResolvedValueOnce(jsonResponse({ paper_id: 'p1', sections: 'bad' })) // malformed upload
+      .mockResolvedValueOnce(jsonResponse({ output: { prerequisites: [] } })) // malformed pass1
+      .mockResolvedValueOnce(jsonResponse({ section_matched: '1', pages: ['not-num'] })) // malformed pass2q
+      .mockResolvedValueOnce(jsonResponse({ output: { accuracy_score: 'high' } })) // malformed pass2g
+      .mockResolvedValueOnce(jsonResponse({ output: { research_nuggets: 'none' } })); // malformed pass3
+
+    const client = createHttpPaperLensClient({
+      baseUrl: 'https://demo.ngrok-free.dev',
+      fetchImpl: fetchMock,
+    });
+
+    await expect(client.getHealth()).rejects.toMatchObject({
+      name: 'PaperLensApiError',
+      code: 'INVALID_RESPONSE',
+      status: 200,
+    });
+    await expect(client.getPapers()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    await expect(
+      client.uploadPdf(new File(['%PDF-1.4'], 'test.pdf', { type: 'application/pdf' })),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    await expect(client.runPass1('p1')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    await expect(
+      client.runPass2Question({ paper_id: 'p1', section_query: '1', difficulty: 'medium' }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    await expect(
+      client.runPass2Grade({
+        paper_id: 'p1',
+        section_query: '1',
+        question: 'Q?',
+        student_answer: 'A',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    await expect(
+      client.runPass3Synthesize({ paper_id: 'p1', verified_student_notes: '- Note' }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
   });
 });

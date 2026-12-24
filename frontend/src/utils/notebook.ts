@@ -1,5 +1,8 @@
 import type { StudyNotebook, SystemNoticeMessage } from '../types/paperlens';
+import { createId } from './id';
 import { createEmptyNotebook } from './storage';
+
+export const MAX_PDF_FILE_SIZE_BYTES = 50 * 1024 * 1024;
 
 export interface PaperAttachmentInput {
   paperId: string;
@@ -13,13 +16,6 @@ export interface GroupedNotebooks {
   earlier: StudyNotebook[];
 }
 
-function generateNoticeId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `notice_${crypto.randomUUID()}`;
-  }
-  return `notice_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-}
-
 export function validatePdfFile(file: File): string | null {
   if (!file.name.toLowerCase().endsWith('.pdf')) {
     return `"${file.name}" is not a PDF file. Please select a .pdf research paper.`;
@@ -27,7 +23,50 @@ export function validatePdfFile(file: File): string | null {
   if (file.size <= 0) {
     return `"${file.name}" is empty (0 bytes). Choose a readable PDF file.`;
   }
+  if (file.size > MAX_PDF_FILE_SIZE_BYTES) {
+    return `"${file.name}" exceeds the 50 MB maximum PDF upload limit. Choose a smaller PDF file.`;
+  }
   return null;
+}
+
+async function readLeadingBytes(file: File, byteCount: number): Promise<string> {
+  const slice = file.slice(0, byteCount);
+  if (typeof slice.arrayBuffer === 'function') {
+    const buffer = await slice.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    return Array.from(bytes, (b) => String.fromCharCode(b)).join('');
+  }
+  if (typeof slice.text === 'function') {
+    return slice.text();
+  }
+  if (typeof FileReader !== 'undefined') {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) {
+          const bytes = new Uint8Array(reader.result);
+          resolve(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
+        } else {
+          resolve(typeof reader.result === 'string' ? reader.result : '');
+        }
+      };
+      reader.onerror = () => reject(reader.error ?? new Error('Unable to read file header.'));
+      reader.readAsArrayBuffer(slice);
+    });
+  }
+  return '';
+}
+
+export async function validatePdfHeader(file: File): Promise<string | null> {
+  try {
+    const header = await readLeadingBytes(file, 5);
+    if (!header.startsWith('%PDF-')) {
+      return `"${file.name}" is not a valid PDF document (missing %PDF- file header).`;
+    }
+    return null;
+  } catch {
+    return `Unable to read "${file.name}" to verify its PDF header.`;
+  }
 }
 
 function isSameLocalDay(iso: string, now: Date): boolean {
@@ -107,7 +146,7 @@ export function applyPaperBinding(
   const nextTitle = notebook.hasCustomTitle ? notebook.title : displayTitle;
 
   if (options.replaceInPlace) {
-    const noticeId = options.noticeId ?? generateNoticeId();
+    const noticeId = options.noticeId ?? createId('notice');
     const notice: SystemNoticeMessage = {
       id: noticeId,
       createdAt: nowIso,

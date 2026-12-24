@@ -610,4 +610,65 @@ describe('Bottom Pill Composer, Single In-Flight Lock, and Pass 1 Triage Workflo
     expect(screen.getByText('Unverified')).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('keeps read-only Test Connection (GET /health) enabled while inFlight !== null while disabling Save URL and Demo Mode toggle', async () => {
+    const user = userEvent.setup();
+    configureLiveUrl('https://health-during-inflight.ngrok-free.dev');
+    seedTwoAttachedLiveNotebooks();
+
+    let healthCalls = 0;
+    let resolvePass1!: (res: Response) => void;
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/health')) {
+        healthCalls += 1;
+        return jsonResponse(HEALTH_PAYLOAD);
+      }
+      if (url.endsWith('/papers')) {
+        return jsonResponse({ papers: ['transformer_paper', 'lora_paper'] });
+      }
+      if (url.endsWith('/pass1/analyze')) {
+        return new Promise<Response>((resolve) => {
+          resolvePass1 = resolve;
+        });
+      }
+      return jsonResponse({ detail: 'Not found' }, 404);
+    });
+
+    render(<App fetchImpl={fetchMock} demoDelayMs={0} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Backend status: Connected/i })).toBeInTheDocument();
+    });
+    expect(healthCalls).toBe(1);
+
+    // Start an in-flight Pass 1 request
+    await user.click(screen.getByRole('button', { name: /Run Triage/i }));
+    expect(screen.getByRole('status')).toHaveTextContent(/Analyzing on Tesla T4/i);
+
+    // Open Backend Settings while inFlight !== null
+    await user.click(screen.getByRole('button', { name: /Backend status: Connected/i }));
+    const dialog = screen.getByRole('dialog', { name: /Backend Settings/i });
+
+    expect(within(dialog).getByRole('button', { name: /Save URL/i })).toBeDisabled();
+    expect(within(dialog).getByRole('switch', { name: /Offline Demo Mode/i })).toBeDisabled();
+
+    const testBtn = within(dialog).getByRole('button', { name: /Test Connection/i });
+    expect(testBtn).toBeEnabled();
+
+    // Clicking Test Connection fires a read-only GET /health during inFlight
+    await user.click(testBtn);
+    await waitFor(() => {
+      expect(healthCalls).toBe(2);
+    });
+
+    await user.keyboard('{Escape}');
+    resolvePass1(jsonResponse(PASS1_RESPONSE_PAYLOAD));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('The Transformer dispenses entirely with recurrence and convolutions.'),
+      ).toBeInTheDocument();
+    });
+  });
 });

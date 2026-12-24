@@ -37,7 +37,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
         style={{ borderColor: 'var(--border)' }}
       >
         <span
-          className="font-mono text-[11px] font-semibold tracking-wider uppercase"
+          className="text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--oak)' }}
         >
           Pass 2 · Rubric Evaluation
@@ -61,7 +61,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <span
-              className="font-mono text-lg font-bold tracking-tight"
+              className="text-lg font-bold tracking-tight tabular-nums"
               style={{ color: 'var(--text)' }}
             >
               {output.accuracy_score} / 100
@@ -69,7 +69,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
           </div>
 
           <span
-            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold"
+            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
             style={{
               backgroundColor: verdict.tintVar,
               borderColor: verdict.colorVar,

@@ -167,4 +167,92 @@ describe('storage persistence seam', () => {
       quotaExceeded: true,
     });
   });
+
+  it('validates nested StudyNotebook shapes (pendingQuestion, paperContextStartMessageId, sections, pinnedNotes, messages) and recovers from tampered entries', () => {
+    const validBase = loadWorkspace('live', window.localStorage).data;
+    const validChat = validBase.chats[0];
+
+    // Case 1: notebook missing pendingQuestion (undefined) would crash BottomComposer
+    const missingPending = { ...validChat } as Record<string, unknown>;
+    delete missingPending.pendingQuestion;
+
+    window.localStorage.setItem(
+      LIVE_WORKSPACE_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        activeChatId: validChat.id,
+        paperMetadataCache: {},
+        chats: [missingPending],
+      }),
+    );
+
+    const res1 = loadWorkspace('live', window.localStorage);
+    expect(res1.recovered).toBe(true);
+    expect(res1.data.chats).toHaveLength(1);
+    expect(res1.data.chats[0].pendingQuestion).toBeNull();
+    expect(res1.data.chats[0].paperContextStartMessageId).toBeNull();
+
+    // Case 2: notebook with malformed pendingQuestion, non-string sections, bad pinnedNote, and bad message
+    const badPending = { ...validChat, id: 'bad_pending', pendingQuestion: { question: 123 } };
+    const badContext = { ...validChat, id: 'bad_ctx', paperContextStartMessageId: 42 };
+    const badSections = { ...validChat, id: 'bad_sec', sections: ['Abstract', 99] };
+    const badNotes = { ...validChat, id: 'bad_notes', pinnedNotes: [{ id: 'n1' }] };
+    const badMessages = {
+      ...validChat,
+      id: 'bad_msgs',
+      messages: [{ id: 'm1', createdAt: '2026-04-10T00:00:00Z', kind: 'unknown_kind' }],
+    };
+
+    window.localStorage.setItem(
+      LIVE_WORKSPACE_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        activeChatId: 'bad_pending',
+        paperMetadataCache: {},
+        chats: [badPending, badContext, badSections, badNotes, badMessages, validChat],
+      }),
+    );
+
+    const res2 = loadWorkspace('live', window.localStorage);
+    expect(res2.recovered).toBe(false);
+    expect(res2.data.chats.map((c) => c.id)).toEqual([validChat.id]);
+    expect(res2.data.activeChatId).toBe(validChat.id);
+  });
+
+  it('sanitizes paperMetadataCache entries and strips prototype pollution keys', () => {
+    const validBase = loadWorkspace('live', window.localStorage).data;
+    const rawJson = `{
+      "schemaVersion": 1,
+      "activeChatId": "${validBase.chats[0].id}",
+      "paperMetadataCache": {
+        "__proto__": { "polluted": true },
+        "constructor": { "paperId": "constructor", "filename": "x.pdf", "numChunks": 1, "sections": [], "cachedAt": "2026-01-01T00:00:00Z" },
+        "prototype": { "paperId": "prototype", "filename": "y.pdf", "numChunks": 1, "sections": [], "cachedAt": "2026-01-01T00:00:00Z" },
+        "broken_paper": { "paperId": "broken_paper", "filename": "broken.pdf", "numChunks": 10, "sections": "not-an-array", "cachedAt": "2026-01-01T00:00:00Z" },
+        "good_paper": { "paperId": "good_paper", "filename": "Good.pdf", "numChunks": 12, "sections": ["Abstract"], "cachedAt": "2026-01-01T00:00:00Z" }
+      },
+      "chats": ${JSON.stringify(validBase.chats)}
+    }`;
+
+    window.localStorage.setItem(LIVE_WORKSPACE_STORAGE_KEY, rawJson);
+    const loaded = loadWorkspace('live', window.localStorage);
+
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.keys(loaded.data.paperMetadataCache)).toEqual(['good_paper']);
+    expect(loaded.data.paperMetadataCache['good_paper']).toMatchObject({
+      paperId: 'good_paper',
+      filename: 'Good.pdf',
+      sections: ['Abstract'],
+    });
+    expect(loaded.data.paperMetadataCache['broken_paper']).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(loaded.data.paperMetadataCache, '__proto__')).toBe(
+      false,
+    );
+    expect(
+      Object.prototype.hasOwnProperty.call(loaded.data.paperMetadataCache, 'constructor'),
+    ).toBe(false);
+    expect(
+      Object.prototype.hasOwnProperty.call(loaded.data.paperMetadataCache, 'prototype'),
+    ).toBe(false);
+  });
 });

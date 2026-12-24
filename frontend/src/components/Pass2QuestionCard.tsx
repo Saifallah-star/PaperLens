@@ -54,7 +54,7 @@ export function Pass2QuestionCard({ message }: Pass2QuestionCardProps) {
         style={{ borderColor: 'var(--border)' }}
       >
         <span
-          className="font-mono text-[11px] font-semibold tracking-wider uppercase"
+          className="text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--oak)' }}
         >
           Pass 2 · Socratic Examiner
@@ -87,7 +87,7 @@ export function Pass2QuestionCard({ message }: Pass2QuestionCardProps) {
           )}
 
           <span
-            className="rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase"
+            className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase"
             style={difficultyStyle}
           >
             {output.difficulty_level}

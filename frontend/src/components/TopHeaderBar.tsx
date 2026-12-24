@@ -1,21 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, FileText, Menu, PanelLeftOpen, Pencil } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { useUiShell, useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 import { formatPaperChipLabel, getCompletedPassCount } from '../utils/notebook';
 import { ExportDropdown } from './ExportDropdown';
 import { Wordmark } from './Wordmark';
 
 export function TopHeaderBar() {
-  const {
-    activeNotebook,
-    isDesktop,
-    sidebarOpen,
-    rightDrawerOpen,
-    setSidebarOpen,
-    setMobileSidebarOpen,
-    setRightDrawerOpen,
-    renameNotebook,
-  } = useWorkspaceStore();
+  const { isDesktop, sidebarOpen, setSidebarOpen, setMobileSidebarOpen, setRightDrawerOpen } =
+    useUiShell();
+  const { activeNotebook, rightDrawerOpen, renameNotebook } = useWorkspaceNotebooks();
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(activeNotebook.title);

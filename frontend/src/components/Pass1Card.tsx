@@ -32,7 +32,7 @@ export function Pass1Card({ message }: Pass1CardProps) {
         style={{ borderColor: 'var(--border)' }}
       >
         <span
-          className="font-mono text-[11px] font-semibold tracking-wider uppercase"
+          className="text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--oak)' }}
         >
           Pass 1 · Triage &amp; Context
@@ -148,7 +148,7 @@ export function Pass1Card({ message }: Pass1CardProps) {
                 }}
               >
                 <dt
-                  className="font-mono text-[11px] font-semibold uppercase"
+                  className="text-[11px] font-semibold tracking-wide uppercase"
                   style={{ color: 'var(--forest)' }}
                 >
                   {label}

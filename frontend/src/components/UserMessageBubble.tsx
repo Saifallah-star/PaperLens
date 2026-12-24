@@ -33,7 +33,7 @@ export function UserMessageBubble({ message }: UserMessageBubbleProps) {
         {message.kind === 'user_pass2_question' && (
           <div className="space-y-1">
             <p
-              className="m-0 font-mono text-[11px] font-semibold uppercase"
+              className="m-0 text-[11px] font-semibold tracking-wide uppercase"
               style={{ color: 'var(--muted)' }}
             >
               Pass 2 · Ask Question ({message.difficulty})
@@ -45,7 +45,7 @@ export function UserMessageBubble({ message }: UserMessageBubbleProps) {
         {message.kind === 'user_pass2_answer' && (
           <div className="space-y-1">
             <p
-              className="m-0 font-mono text-[11px] font-semibold uppercase"
+              className="m-0 text-[11px] font-semibold tracking-wide uppercase"
               style={{ color: 'var(--muted)' }}
             >
               Your Explanation
@@ -57,7 +57,7 @@ export function UserMessageBubble({ message }: UserMessageBubbleProps) {
         {message.kind === 'user_pass3' && (
           <div className="space-y-1">
             <p
-              className="m-0 font-mono text-[11px] font-semibold uppercase"
+              className="m-0 text-[11px] font-semibold tracking-wide uppercase"
               style={{ color: 'var(--muted)' }}
             >
               Pass 3 · Verified Notes for Synthesis

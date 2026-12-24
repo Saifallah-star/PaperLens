@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Compass, Info, X } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { useUiShell, useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 import { PaperPickerPanel } from './PaperPickerPanel';
 import { PinnedNotesSection } from './PinnedNotesSection';
 
@@ -9,19 +9,19 @@ export interface RightDrawerShellProps {
 }
 
 export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
+  const { isDesktop, settingsModalOpen, setRightDrawerOpen } = useUiShell();
   const {
     activeNotebook,
-    isDesktop,
     rightDrawerOpen,
-    settingsModalOpen,
+    inFlight,
     pendingDeleteChatId,
     pendingPaperReplacement,
     pendingSectionSwitch,
-    setRightDrawerOpen,
     selectSectionForPass2,
-  } = useWorkspaceStore();
+  } = useWorkspaceNotebooks();
 
   const [manualSectionInput, setManualSectionInput] = useState('');
+  const isLocked = inFlight !== null;
 
   const anyModalOpen =
     settingsModalOpen ||
@@ -50,6 +50,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
   }
 
   function handleSectionSelect(sectionQuery: string) {
+    if (isLocked) return;
     const trimmed = sectionQuery.trim();
     if (!trimmed) return;
     if (onSelectSection) {
@@ -64,6 +65,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
 
   function handleManualSectionSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (isLocked) return;
     const trimmed = manualSectionInput.trim();
     if (!trimmed) return;
     handleSectionSelect(trimmed);
@@ -146,8 +148,9 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
                   <li key={section}>
                     <button
                       type="button"
+                      disabled={isLocked}
                       onClick={() => handleSectionSelect(section)}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left font-mono text-xs transition-colors hover:bg-black/[0.02]"
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left font-mono text-xs transition-colors hover:bg-black/[0.02] disabled:opacity-50"
                       style={{
                         backgroundColor: 'var(--bg)',
                         borderColor: 'var(--border)',
@@ -191,10 +194,11 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
                   <input
                     type="text"
                     value={manualSectionInput}
+                    disabled={isLocked}
                     onChange={(event) => setManualSectionInput(event.target.value)}
                     aria-label="Manual section query"
                     placeholder="e.g. 3.2.1, Introduction, abstract"
-                    className="min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 font-mono text-xs"
+                    className="min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 font-mono text-xs disabled:opacity-50"
                     style={{
                       backgroundColor: 'var(--surface)',
                       borderColor: 'var(--border)',
@@ -203,7 +207,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
                   />
                   <button
                     type="submit"
-                    disabled={manualSectionInput.trim().length === 0}
+                    disabled={isLocked || manualSectionInput.trim().length === 0}
                     className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-45"
                     style={{ backgroundColor: 'var(--forest)' }}
                   >

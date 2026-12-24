@@ -221,4 +221,97 @@ describe('PaperLens App shell, cold start & Backend Settings seam', () => {
     });
     expect(fetchMock.mock.calls[0][0]).toBe('https://persisted.ngrok-free.dev/health');
   });
+
+  it('keeps Test Connection strictly read-only without mutating persisted settings.baseUrl until Save URL is clicked', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        baseUrl: 'https://saved-original.ngrok-free.dev',
+        demoMode: false,
+        autoPinAccurateAnswers: true,
+        recentLogs: [],
+      }),
+    );
+
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/health')) return jsonResponse(HEALTH_PAYLOAD);
+      if (url.endsWith('/papers')) return jsonResponse({ papers: [] });
+      return jsonResponse({ detail: 'Not found' }, 404);
+    });
+
+    render(<App fetchImpl={fetchMock} demoDelayMs={0} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Backend status: Connected/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Backend status: Connected/i }));
+    const dialog = screen.getByRole('dialog', { name: /Backend Settings/i });
+    const urlInput = within(dialog).getByLabelText(/Colab ngrok URL/i);
+
+    await user.clear(urlInput);
+    await user.type(urlInput, 'https://candidate-only.ngrok-free.dev///');
+    await user.click(within(dialog).getByRole('button', { name: /Test Connection/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://candidate-only.ngrok-free.dev/health',
+        expect.anything(),
+      );
+    });
+
+    // Persisted baseUrl MUST still be the original saved URL
+    const persisted = JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
+    expect(persisted.baseUrl).toBe('https://saved-original.ngrok-free.dev');
+  });
+
+  it('provides a manual Retry Connection button on offline notices that triggers GET /health directly', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        baseUrl: 'https://retry-test.ngrok-free.dev',
+        demoMode: false,
+        autoPinAccurateAnswers: true,
+        recentLogs: [],
+      }),
+    );
+
+    let healthCalls = 0;
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/health')) {
+        healthCalls += 1;
+        if (healthCalls === 1) {
+          throw new TypeError('Failed to fetch');
+        }
+        return jsonResponse(HEALTH_PAYLOAD);
+      }
+      if (url.endsWith('/papers')) {
+        return jsonResponse({ papers: ['attention_is_all_you_need'] });
+      }
+      return jsonResponse({ detail: 'Not found' }, 404);
+    });
+
+    render(<App fetchImpl={fetchMock} demoDelayMs={0} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Backend status: Offline/i })).toBeInTheDocument();
+    });
+
+    const retryButtons = screen.getAllByRole('button', { name: /Retry Connection/i });
+    expect(retryButtons.length).toBeGreaterThan(0);
+
+    await user.click(retryButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Backend status: Connected/i })).toBeInTheDocument();
+    });
+    expect(healthCalls).toBe(2);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

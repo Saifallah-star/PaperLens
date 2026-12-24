@@ -1,6 +1,10 @@
 import { useId, useRef, useState, type DragEvent } from 'react';
 import { FileText, FileUp, Loader2, RefreshCw } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import {
+  useSettingsConnection,
+  useUiShell,
+  useWorkspaceNotebooks,
+} from '../store/useWorkspaceStore';
 
 export interface PaperPickerPanelProps {
   variant?: 'spacious' | 'compact';
@@ -10,18 +14,16 @@ export interface PaperPickerPanelProps {
 export function PaperPickerPanel({ variant = 'spacious', idPrefix }: PaperPickerPanelProps) {
   const {
     settings,
-    workspace,
-    activeNotebook,
     healthStatus,
     indexedPapers,
     indexedPapersLoading,
     indexedPapersError,
-    inFlight,
-    uploadPaperFiles,
-    selectIndexedPaper,
     refreshIndexedPapers,
-    openSettingsModal,
-  } = useWorkspaceStore();
+    retryConnection,
+  } = useSettingsConnection();
+  const { openSettingsModal } = useUiShell();
+  const { workspace, activeNotebook, inFlight, uploadPaperFiles, selectIndexedPaper } =
+    useWorkspaceNotebooks();
 
   const fileInputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -208,18 +210,37 @@ export function PaperPickerPanel({ variant = 'spacious', idPrefix }: PaperPicker
               {indexedPapersError ??
                 'Backend is offline. Verify your ngrok URL in Backend Settings.'}
             </span>
-            <button
-              type="button"
-              onClick={() => openSettingsModal()}
-              className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
-              style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--rust)',
-                color: 'var(--rust)',
-              }}
-            >
-              Backend Settings
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={healthStatus === 'checking'}
+                onClick={() => void retryConnection()}
+                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  borderColor: 'var(--rust)',
+                  color: 'var(--rust)',
+                }}
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${healthStatus === 'checking' ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                Retry Connection
+              </button>
+              <button
+                type="button"
+                onClick={() => openSettingsModal()}
+                className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  borderColor: 'var(--rust)',
+                  color: 'var(--rust)',
+                }}
+              >
+                Backend Settings
+              </button>
+            </div>
           </div>
         ) : indexedPapers.length === 0 ? (
           <div
@@ -276,7 +297,7 @@ export function PaperPickerPanel({ variant = 'spacious', idPrefix }: PaperPicker
                     </span>
                     {isAttached && (
                       <span
-                        className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold"
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
                         style={{
                           backgroundColor: 'var(--surface)',
                           color: 'var(--forest-dark)',

@@ -1,21 +1,20 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Check, Pencil, Pin, Plus, Send, Trash2, X } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { useSettingsConnection, useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 
 export interface PinnedNotesSectionProps {
   onAfterSendToPass3?: () => void;
 }
 
 export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionProps) {
+  const { settings, setAutoPinAccurateAnswers } = useSettingsConnection();
   const {
-    settings,
     activeNotebook,
-    setAutoPinAccurateAnswers,
     addPinnedNote,
     updatePinnedNote,
     deletePinnedNote,
     sendPinnedNotesToPass3,
-  } = useWorkspaceStore();
+  } = useWorkspaceNotebooks();
 
   const [newNoteDraft, setNewNoteDraft] = useState('');
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -70,7 +69,7 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
           <span>Pinned Verified Notes</span>
           {notes.length > 0 && (
             <span
-              className="rounded-full border px-1.5 py-0.5 font-mono text-[10px]"
+              className="rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums"
               style={{
                 backgroundColor: 'var(--sidebar-bg)',
                 borderColor: 'var(--border)',
@@ -227,7 +226,7 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
                         )}
                         {note.isDistorted && (
                           <span
-                            className="inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 font-mono text-[10px]"
+                            className="inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-medium"
                             style={{
                               backgroundColor: 'var(--rust-tint)',
                               borderColor: 'var(--rust)',

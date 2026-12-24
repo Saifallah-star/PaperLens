@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { ChatMessage, StudyNotebook } from '../types/paperlens';
 import { createEmptyNotebook } from './storage';
 import {
+  MAX_PDF_FILE_SIZE_BYTES,
   applyPaperBinding,
   createNotebookWithPaper,
   filterAndGroupNotebooks,
   formatPaperChipLabel,
   getCompletedPassCount,
   validatePdfFile,
+  validatePdfHeader,
 } from './notebook';
 
 function makeNotebook(overrides: Partial<StudyNotebook> = {}): StudyNotebook {
@@ -26,16 +28,25 @@ const SAMPLE_METRICS = {
 };
 
 describe('notebook pure domain rules', () => {
-  it('validates PDF files case-insensitively and rejects non-PDF or 0-byte files', () => {
+  it('validates PDF files case-insensitively and rejects non-PDF, 0-byte, >50 MB, and non-%PDF- header files', async () => {
     const validLower = new File(['%PDF-1.4'], 'paper.pdf', { type: 'application/pdf' });
     const validUpper = new File(['%PDF-1.4'], 'TRANSFORMER.PDF', { type: 'application/pdf' });
     const nonPdf = new File(['hello'], 'notes.txt', { type: 'text/plain' });
     const emptyPdf = new File([], 'empty.pdf', { type: 'application/pdf' });
+    const oversizedPdf = new File(['%PDF-1.4'], 'huge.pdf', { type: 'application/pdf' });
+    Object.defineProperty(oversizedPdf, 'size', { value: MAX_PDF_FILE_SIZE_BYTES + 1 });
+    const renamedNonPdf = new File(['<html>not a real pdf</html>'], 'renamed.pdf', {
+      type: 'application/pdf',
+    });
 
     expect(validatePdfFile(validLower)).toBeNull();
     expect(validatePdfFile(validUpper)).toBeNull();
     expect(validatePdfFile(nonPdf)).toMatch(/\.pdf/i);
     expect(validatePdfFile(emptyPdf)).toMatch(/empty|0 bytes/i);
+    expect(validatePdfFile(oversizedPdf)).toMatch(/50 MB/i);
+
+    await expect(validatePdfHeader(validLower)).resolves.toBeNull();
+    await expect(validatePdfHeader(renamedNonPdf)).resolves.toMatch(/%PDF-/i);
   });
 
   it('sorts descending by updatedAt, filters by title/filename/paperId, and groups into Today vs Earlier', () => {

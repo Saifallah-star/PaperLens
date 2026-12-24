@@ -1,12 +1,28 @@
 import { DEMO_SEED_PAPER } from '../api/demoClient';
 import type {
   CachedPaperMetadata,
+  ChatMessage,
   ConnectionLogEntry,
+  PendingQuestion,
+  PinnedNote,
   SettingsStorageEnvelope,
   StudyNotebook,
   WorkspaceMode,
   WorkspaceStorageEnvelope,
 } from '../types/paperlens';
+import { createId } from './id';
+import {
+  isDifficulty,
+  isFiniteNumber,
+  isNumberArray,
+  isRecord,
+  isStringArray,
+  isValidInferenceMetrics,
+  isValidPass1Output,
+  isValidPass2GradeOutput,
+  isValidPass2QuestionOutput,
+  isValidPass3Output,
+} from './validators';
 
 export const SETTINGS_STORAGE_KEY = 'paperlens.settings.v1';
 export const LIVE_WORKSPACE_STORAGE_KEY = 'paperlens.workspace.live.v1';
@@ -26,16 +42,11 @@ export interface StorageWriteResult {
   error?: string;
 }
 
-function generateId(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}_${crypto.randomUUID()}`;
-  }
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-}
+const FORBIDDEN_CACHE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function createEmptyNotebook(nowIso = new Date().toISOString()): StudyNotebook {
   return {
-    id: generateId('nb'),
+    id: createId('nb'),
     title: 'New Study Notebook',
     hasCustomTitle: false,
     createdAt: nowIso,
@@ -54,7 +65,7 @@ export function createEmptyNotebook(nowIso = new Date().toISOString()): StudyNot
 
 export function createDemoSeedNotebook(nowIso = new Date().toISOString()): StudyNotebook {
   return {
-    id: generateId('demo_nb'),
+    id: createId('demo_nb'),
     title: DEMO_SEED_PAPER.filename,
     hasCustomTitle: false,
     createdAt: nowIso,
@@ -116,10 +127,6 @@ function getDefaultStorage(): Storage | null {
   return window.localStorage;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isQuotaExceededError(error: unknown): boolean {
   if (error instanceof DOMException) {
     return (
@@ -139,10 +146,116 @@ function isValidLogEntry(value: unknown): value is ConnectionLogEntry {
     typeof value.timestamp === 'string' &&
     (value.method === 'GET' || value.method === 'POST') &&
     typeof value.endpoint === 'string' &&
-    (typeof value.status === 'number' || value.status === null) &&
-    typeof value.latencyMs === 'number' &&
-    typeof value.ok === 'boolean'
+    (isFiniteNumber(value.status) || value.status === null) &&
+    isFiniteNumber(value.latencyMs) &&
+    typeof value.ok === 'boolean' &&
+    (value.detail === undefined || typeof value.detail === 'string')
   );
+}
+
+function isValidCachedPaperMetadata(value: unknown): value is CachedPaperMetadata {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.paperId === 'string' &&
+    value.paperId.length > 0 &&
+    typeof value.filename === 'string' &&
+    (isFiniteNumber(value.numChunks) || value.numChunks === null) &&
+    isStringArray(value.sections) &&
+    typeof value.cachedAt === 'string'
+  );
+}
+
+function sanitizePaperMetadataCache(
+  raw: Record<string, unknown>,
+): Record<string, CachedPaperMetadata> {
+  const safeMap: Record<string, CachedPaperMetadata> = Object.create(null);
+  for (const [key, value] of Object.entries(raw)) {
+    if (FORBIDDEN_CACHE_KEYS.has(key)) continue;
+    if (!isValidCachedPaperMetadata(value)) continue;
+    safeMap[key] = {
+      paperId: value.paperId,
+      filename: value.filename,
+      numChunks: value.numChunks,
+      sections: [...value.sections],
+      cachedAt: value.cachedAt,
+    };
+  }
+  return Object.assign({}, safeMap);
+}
+
+function isValidPendingQuestion(value: unknown): value is PendingQuestion {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.question === 'string' &&
+    typeof value.sectionQuery === 'string' &&
+    typeof value.sectionMatched === 'string' &&
+    isNumberArray(value.pages) &&
+    isDifficulty(value.difficulty) &&
+    typeof value.messageId === 'string'
+  );
+}
+
+function isValidPinnedNote(value: unknown): value is PinnedNote {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    typeof value.text === 'string' &&
+    typeof value.createdAt === 'string' &&
+    (value.sourceMessageId === undefined || typeof value.sourceMessageId === 'string') &&
+    (value.section === undefined || typeof value.section === 'string') &&
+    (value.isDistorted === undefined || typeof value.isDistorted === 'boolean')
+  );
+}
+
+function isValidChatMessage(value: unknown): value is ChatMessage {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== 'string' || typeof value.createdAt !== 'string') {
+    return false;
+  }
+
+  switch (value.kind) {
+    case 'user_pass1':
+      return typeof value.label === 'string';
+    case 'assistant_pass1':
+      return isValidPass1Output(value.output) && isValidInferenceMetrics(value.metrics);
+    case 'user_pass2_question':
+      return typeof value.sectionQuery === 'string' && isDifficulty(value.difficulty);
+    case 'assistant_pass2_question':
+      return (
+        typeof value.sectionQuery === 'string' &&
+        typeof value.sectionMatched === 'string' &&
+        isNumberArray(value.pages) &&
+        isValidPass2QuestionOutput(value.output) &&
+        isValidInferenceMetrics(value.metrics)
+      );
+    case 'user_pass2_answer':
+      return (
+        typeof value.question === 'string' &&
+        typeof value.sectionQuery === 'string' &&
+        typeof value.studentAnswer === 'string'
+      );
+    case 'assistant_pass2_grade':
+      return (
+        typeof value.question === 'string' &&
+        typeof value.sectionQuery === 'string' &&
+        typeof value.sectionMatched === 'string' &&
+        typeof value.studentAnswer === 'string' &&
+        isValidPass2GradeOutput(value.output) &&
+        isValidInferenceMetrics(value.metrics)
+      );
+    case 'user_pass3':
+      return typeof value.verifiedStudentNotes === 'string';
+    case 'assistant_pass3':
+      return (
+        typeof value.verifiedStudentNotes === 'string' &&
+        isValidPass3Output(value.output) &&
+        isValidInferenceMetrics(value.metrics)
+      );
+    case 'system_notice':
+      return typeof value.text === 'string';
+    default:
+      return false;
+  }
 }
 
 function isValidNotebook(value: unknown): value is StudyNotebook {
@@ -155,11 +268,16 @@ function isValidNotebook(value: unknown): value is StudyNotebook {
     typeof value.updatedAt === 'string' &&
     (typeof value.paperId === 'string' || value.paperId === null) &&
     (typeof value.filename === 'string' || value.filename === null) &&
-    (typeof value.numChunks === 'number' || value.numChunks === null) &&
-    Array.isArray(value.sections) &&
+    (isFiniteNumber(value.numChunks) || value.numChunks === null) &&
+    isStringArray(value.sections) &&
+    (typeof value.paperContextStartMessageId === 'string' ||
+      value.paperContextStartMessageId === null) &&
     (value.currentPass === 1 || value.currentPass === 2 || value.currentPass === 3) &&
+    (value.pendingQuestion === null || isValidPendingQuestion(value.pendingQuestion)) &&
     Array.isArray(value.pinnedNotes) &&
-    Array.isArray(value.messages)
+    value.pinnedNotes.every(isValidPinnedNote) &&
+    Array.isArray(value.messages) &&
+    value.messages.every(isValidChatMessage)
   );
 }
 
@@ -343,15 +461,24 @@ export function loadWorkspace(
     };
   }
 
+  const sanitizedCache = sanitizePaperMetadataCache(parsed.paperMetadataCache);
   const validChats = parsed.chats.filter(isValidNotebook);
   if (validChats.length === 0) {
     const fallback = createDefaultWorkspace(mode);
+    const hadInvalidChats = parsed.chats.length > 0;
+    const nextData: WorkspaceStorageEnvelope = {
+      ...fallback,
+      paperMetadataCache: hadInvalidChats ? fallback.paperMetadataCache : sanitizedCache,
+    };
+    if (hadInvalidChats) {
+      saveWorkspace(mode, nextData, store);
+    }
     return {
-      data: {
-        ...fallback,
-        paperMetadataCache: parsed.paperMetadataCache as Record<string, CachedPaperMetadata>,
-      },
-      recovered: false,
+      data: nextData,
+      recovered: hadInvalidChats,
+      recoveryReason: hadInvalidChats
+        ? `${label} contained invalid notebook data and was cleanly reset to defaults.`
+        : undefined,
     };
   }
 
@@ -362,7 +489,7 @@ export function loadWorkspace(
     data: {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       activeChatId,
-      paperMetadataCache: parsed.paperMetadataCache as Record<string, CachedPaperMetadata>,
+      paperMetadataCache: sanitizedCache,
       chats: validChats,
     },
     recovered: false,

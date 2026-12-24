@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Trash2, X } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 
 export function ConfirmDeleteModal() {
   const {
@@ -9,7 +9,7 @@ export function ConfirmDeleteModal() {
     pendingDeleteChatId,
     cancelDeleteNotebook,
     confirmDeleteNotebook,
-  } = useWorkspaceStore();
+  } = useWorkspaceNotebooks();
 
   const titleId = useId();
   const descriptionId = useId();

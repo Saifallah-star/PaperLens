@@ -1,22 +1,11 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import type { Citation } from '../types/paperlens';
+import { formatCitationLabel } from '../utils/citation';
+
+export { formatCitationLabel };
 
 export interface CitationPillProps {
   citation: Citation;
-}
-
-export function formatCitationLabel(citation: Citation): string {
-  if (!citation.verified) {
-    return 'Unverified';
-  }
-  const parts: string[] = ['Verified'];
-  if (citation.page !== null && citation.page !== undefined) {
-    parts.push(`p.${citation.page}`);
-  }
-  if (citation.section !== null && citation.section !== undefined && citation.section.trim() !== '') {
-    parts.push(citation.section.trim());
-  }
-  return parts.join(' · ');
 }
 
 export function CitationPill({ citation }: CitationPillProps) {

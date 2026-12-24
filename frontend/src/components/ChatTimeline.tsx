@@ -1,4 +1,4 @@
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { useSettingsConnection, useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 import type { ChatMessage } from '../types/paperlens';
 import { InferenceWaitingSkeleton } from './InferenceWaitingSkeleton';
 import { Pass1Card } from './Pass1Card';
@@ -17,14 +17,9 @@ function isUserMessage(msg: ChatMessage): msg is UserChatMessage {
 }
 
 export function ChatTimeline() {
-  const {
-    settings,
-    activeNotebook,
-    healthData,
-    inFlight,
-    cancelInFlight,
-    togglePinGradeMessage,
-  } = useWorkspaceStore();
+  const { settings, healthData } = useSettingsConnection();
+  const { activeNotebook, inFlight, cancelInFlight, togglePinGradeMessage } =
+    useWorkspaceNotebooks();
 
   const isInferenceInActive =
     inFlight !== null &&
@@ -51,7 +46,7 @@ export function ChatTimeline() {
             >
               <span className="h-px flex-1" style={{ backgroundColor: 'var(--border)' }} />
               <span
-                className="rounded-full border px-3 py-0.5 font-mono text-[11px]"
+                className="rounded-full border px-3 py-0.5 text-[11px]"
                 style={{
                   backgroundColor: 'var(--sidebar-bg)',
                   borderColor: 'var(--border)',

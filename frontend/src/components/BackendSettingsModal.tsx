@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { RefreshCw, Terminal, Trash2, X } from 'lucide-react';
-import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import {
+  useSettingsConnection,
+  useUiShell,
+  useWorkspaceNotebooks,
+} from '../store/useWorkspaceStore';
 import type { BackendConnectionStatus } from '../types/paperlens';
 
 function formatStatusBadge(status: BackendConnectionStatus) {
@@ -56,15 +60,13 @@ export function BackendSettingsModal() {
     healthStatus,
     healthData,
     healthError,
-    inFlight,
-    settingsModalOpen,
-    settingsModalHint,
-    closeSettingsModal,
     saveBaseUrl,
     testConnection,
     setDemoMode,
     clearLogs,
-  } = useWorkspaceStore();
+  } = useSettingsConnection();
+  const { settingsModalOpen, settingsModalHint, closeSettingsModal } = useUiShell();
+  const { inFlight } = useWorkspaceNotebooks();
 
   const titleId = useId();
   const urlInputId = useId();
@@ -284,7 +286,7 @@ export function BackendSettingsModal() {
                 </button>
                 <button
                   type="button"
-                  disabled={isTesting || (!settings.demoMode && isLocked)}
+                  disabled={isTesting}
                   onClick={handleTestConnection}
                   className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-50"
                   style={{ backgroundColor: 'var(--forest)' }}
