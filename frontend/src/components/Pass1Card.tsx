@@ -40,7 +40,7 @@ export function Pass1Card({ message }: Pass1CardProps) {
   ];
 
   return (
-    <article aria-label="Pass 1 Triage" className="w-full space-y-6">
+    <article aria-label="Pass 1 Triage" className="animate-fade-up w-full space-y-6">
       {/* Subtle PaperLens · Overview header */}
       <div className="flex items-center gap-2">
         <PaperLensLogo className="h-5 w-5 shrink-0" />

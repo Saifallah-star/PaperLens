@@ -118,7 +118,7 @@ export function BottomComposer() {
             {/* Exact Subframe single-line floating rounded pill composer */}
             <form
               onSubmit={handleSubmit}
-              className="paperlens-floating-shadow flex items-center gap-2.5 rounded-[18px] border px-3 py-2.5"
+              className="animate-fade-up paperlens-floating-shadow flex items-center gap-2.5 rounded-[18px] border px-3 py-2.5 transition-shadow duration-200 focus-within:border-[#234E42]/45"
               style={{
                 backgroundColor: 'var(--surface)',
                 borderColor: 'var(--border)',
@@ -184,7 +184,7 @@ export function BottomComposer() {
                   type="submit"
                   disabled={isLocked || draft.trim().length === 0}
                   aria-label="Send"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white transition-colors hover:bg-[#36715E] disabled:opacity-40"
+                  className="pl-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white hover:bg-[#36715E] disabled:opacity-40"
                   style={{ backgroundColor: 'var(--forest)' }}
                 >
                   <ArrowUp className="h-4 w-4" aria-hidden="true" />

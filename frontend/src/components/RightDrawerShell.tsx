@@ -151,7 +151,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
       </div>
 
       {/* Scrollable tab body */}
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div key={activeTab} className="animate-fade-in flex-1 space-y-4 overflow-y-auto p-4">
         {activeTab === 'passages' && (
           <>
             {!activeNotebook.paperId ? (
@@ -318,19 +318,23 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
   );
 
   if (isDesktop) {
-    return <aside aria-label="Sources and Study Notes drawer">{drawerContent}</aside>;
+    return (
+      <aside aria-label="Sources and Study Notes drawer" className="animate-drawer-in-right">
+        {drawerContent}
+      </aside>
+    );
   }
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
       <div
-        className="fixed inset-0 bg-black/25 backdrop-blur-[1px]"
+        className="animate-fade-in fixed inset-0 bg-black/25 backdrop-blur-[2px]"
         aria-hidden="true"
         onClick={() => setRightDrawerOpen(false)}
       />
       <aside
         aria-label="Sources and Study Notes sheet"
-        className="paperlens-floating-shadow relative z-10 h-full"
+        className="animate-drawer-in-right paperlens-floating-shadow relative z-10 h-full"
       >
         {drawerContent}
       </aside>

@@ -134,3 +134,133 @@
     rgba(250, 249, 246, 0) 100%
   );
 }
+
+/* Editorial Motion System — calm, crisp, reduced-motion safe */
+@keyframes pl-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pl-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pl-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pl-drawer-in-right {
+  from {
+    opacity: 0.4;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pl-drawer-in-left {
+  from {
+    opacity: 0.4;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pl-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.animate-fade-in {
+  animation: pl-fade-in 180ms ease-out both;
+}
+
+.animate-fade-up {
+  animation: pl-fade-up 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-in {
+  animation: pl-modal-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-in-right {
+  animation: pl-drawer-in-right 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-in-left {
+  animation: pl-drawer-in-left 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tooltip-in {
+  animation: pl-tooltip-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pl-press {
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease,
+    border-color 150ms ease, color 150ms ease, opacity 150ms ease, box-shadow 150ms ease;
+}
+
+.pl-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.pl-stagger-1 {
+  animation-delay: 50ms;
+}
+
+.pl-stagger-2 {
+  animation-delay: 110ms;
+}
+
+.pl-stagger-3 {
+  animation-delay: 170ms;
+}
+
+.pl-progress-fill {
+  transition: width 550ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-fade-up,
+  .animate-modal-in,
+  .animate-drawer-in-right,
+  .animate-drawer-in-left,
+  .animate-tooltip-in {
+    animation: none !important;
+  }
+
+  .pl-press,
+  .pl-progress-fill {
+    transition: none !important;
+  }
+}

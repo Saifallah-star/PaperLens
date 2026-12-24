@@ -75,13 +75,15 @@ function ToggleSwitch({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className="flex h-6 w-10 flex-none items-center rounded-full px-1 transition-colors"
+      className="flex h-6 w-10 flex-none items-center rounded-full px-1 transition-colors duration-200"
       style={{
         backgroundColor: checked ? 'var(--forest)' : '#D8D2C6',
-        justifyContent: checked ? 'flex-end' : 'flex-start',
       }}
     >
-      <span className="h-4 w-4 rounded-full bg-white shadow-sm" />
+      <span
+        className="h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out"
+        style={{ transform: checked ? 'translateX(16px)' : 'translateX(0)' }}
+      />
     </button>
   );
 }
@@ -133,7 +135,7 @@ export function StudyPreferencesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#282d2a73] px-6 py-6"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#282d2a73] px-6 py-6 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -144,7 +146,7 @@ export function StudyPreferencesModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="study-prefs-title"
-        className="flex w-full max-w-[640px] flex-col gap-5 rounded-2xl border p-6 shadow-[0px_20px_50px_0px_#282d2a24] outline-none"
+        className="animate-modal-in flex w-full max-w-[640px] flex-col gap-5 rounded-2xl border p-6 shadow-[0px_20px_50px_0px_#282d2a24] outline-none"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--border)',
