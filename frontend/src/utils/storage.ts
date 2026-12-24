@@ -296,6 +296,12 @@ function isValidNotebook(value: unknown): value is StudyNotebook {
     (value.lastSection === undefined ||
       value.lastSection === null ||
       typeof value.lastSection === 'string') &&
+    (value.lastChunkId === undefined ||
+      value.lastChunkId === null ||
+      isFiniteNumber(value.lastChunkId)) &&
+    (value.lastQuestion === undefined ||
+      value.lastQuestion === null ||
+      typeof value.lastQuestion === 'string') &&
     (value.coveredSections === undefined || isStringArray(value.coveredSections))
   );
 }
