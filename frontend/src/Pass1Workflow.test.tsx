@@ -577,8 +577,8 @@ describe('Bottom Pill Composer, Single In-Flight Lock, and Pass 1 Triage Workflo
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>();
 
-    // Use a 60ms demo delay so we can observe the Demo waiting timer and cancel cleanly first
-    render(<App fetchImpl={fetchMock} demoDelayMs={60} />);
+    // Use a 250ms demo delay so Cancel never races under parallel Vitest load
+    render(<App fetchImpl={fetchMock} demoDelayMs={250} />);
 
     await user.click(screen.getByRole('button', { name: /Try Offline Demo Mode/i }));
     await waitFor(() => {
