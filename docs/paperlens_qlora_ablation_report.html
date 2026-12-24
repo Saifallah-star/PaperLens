@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaperLens — Phase 3.4 QLoRA Fine-Tuning Ablation Report</title>
+  <style>
+    :root {
+      --bg: #FAF6EE;          /* Light Parchment Paper */
+      --surface: #FFFDF9;     /* Clean Paper Card */
+      --cream: #F3E5C8;       /* Warm Cream Accent */
+      --border: #E2D3BC;      /* Soft Walnut Border */
+      --forest: #2F5D50;      /* Deep Forest Green (Lens / QLoRA v1) */
+      --forest-dark: #1F4037; /* Deepest Forest */
+      --oak: #9A6338;         /* Oak Brown (Paper / Base qwen-7b) */
+      --walnut: #7C4A2D;      /* Walnut Outline */
+      --amber: #D9A441;       /* Honey Amber Highlight */
+      --rust: #A64B35;        /* Earthy Terracotta */
+      --text: #2E2219;        /* Espresso Ink */
+      --muted: #6B5A4C;       /* Warm Gray-Brown */
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.58;
+      padding: 28px 20px 64px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px 24px;
+      padding-bottom: 20px;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 26px;
+    }
+    .brand-wordmark {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .brand-paper { color: var(--oak); }
+    .brand-lens { color: var(--forest); }
+    .brand-sep { color: var(--border); font-weight: 400; }
+    .eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.3px;
+      color: var(--forest);
+      font-weight: 700;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 6px;
+      max-width: 720px;
+    }
+    .env-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--walnut);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+    }
+
+    /* Verdict Banner */
+    .verdict {
+      background: linear-gradient(135deg, rgba(47, 93, 80, 0.09), rgba(217, 164, 65, 0.14));
+      border: 1.5px solid var(--forest);
+      border-radius: 14px;
+      padding: 22px 26px;
+      margin-bottom: 26px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 20px;
+      align-items: center;
+      box-shadow: 0 4px 16px rgba(124, 74, 45, 0.06);
+    }
+    .verdict h2 {
+      font-size: 19px;
+      color: var(--forest-dark);
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+    .verdict p {
+      font-size: 14px;
+      color: var(--text);
+      max-width: 840px;
+    }
+    .verdict code {
+      background: rgba(243, 229, 200, 0.78);
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: var(--walnut);
+      font-size: 13px;
+    }
+    .highlight-span {
+      background: rgba(217, 164, 65, 0.30);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .verdict-kpi {
+      text-align: right;
+      padding-left: 24px;
+      border-left: 1.5px solid rgba(47, 93, 80, 0.25);
+    }
+    .verdict-kpi .big {
+      font-size: 36px;
+      font-weight: 800;
+      color: var(--forest);
+      line-height: 1.1;
+    }
+    .verdict-kpi .lbl {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    /* KPI Delta Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 30px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      box-shadow: 0 2px 8px rgba(124, 74, 45, 0.04);
+    }
+    .kpi-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .delta-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .delta-good {
+      background: rgba(47, 93, 80, 0.14);
+      color: var(--forest);
+    }
+    .delta-neutral {
+      background: rgba(217, 164, 65, 0.22);
+      color: #8A5D12;
+    }
+    .kpi-values {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .kpi-before {
+      font-size: 14px;
+      color: var(--oak);
+      font-weight: 700;
+      text-decoration: line-through;
+      opacity: 0.8;
+    }
+    .kpi-arrow {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .kpi-after {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .kpi-note {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Section Headings */
+    .section-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+      margin: 32px 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .section-title span.num {
+      background: var(--forest);
+      color: #FFFDF9;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-family: monospace;
+      flex-shrink: 0;
+    }
+
+    /* Panels & Grids */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      min-width: 0;
+      box-shadow: 0 3px 10px rgba(124, 74, 45, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .panel h3 {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .panel p.desc {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Interactive Segmented Buttons */
+    .btn-group {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+    .seg-btn:hover {
+      color: var(--text);
+      background: rgba(243, 229, 200, 0.5);
+    }
+    .seg-btn.active {
+      background: var(--forest);
+      color: #FFFDF9;
+    }
+
+    /* Chart containers */
+    .svg-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+    .chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .radar-dot {
+      cursor: pointer;
+    }
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      padding-top: 2px;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    /* Paired Comparison Bars */
+    .compare-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .metric-block {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .metric-block-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .metric-block-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 118px minmax(0, 1fr) 78px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 7px;
+    }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-lbl {
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .bar-track {
+      height: 10px;
+      background: var(--cream);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .bar-val {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    /* Per-Task Interactive Bars */
+    .task-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .task-bar-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 14px;
+    }
+    .task-bar-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+      flex-wrap: wrap;
+    }
+    .task-name {
+      font-weight: 800;
+      color: var(--text);
+    }
+    .task-sub {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-left: 6px;
+    }
+    .task-num {
+      font-weight: 800;
+      color: var(--forest);
+      white-space: nowrap;
+    }
+
+    /* Dataset & Training Telemetry */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .tele-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .tele-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .tele-val {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 2px;
+    }
+    .stacked-bar {
+      display: flex;
+      height: 16px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--cream);
+      border: 1px solid var(--border);
+      margin: 6px 0 8px;
+    }
+    .stacked-seg { height: 100%; }
+
+    /* Interactive Terminal Logs */
+    .log-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .log-search {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      color: var(--text);
+      min-width: 240px;
+      outline: none;
+    }
+    .log-search:focus {
+      border-color: var(--forest);
+    }
+    .terminal {
+      background: #1B2E28;
+      border: 1.5px solid var(--forest);
+      border-radius: 10px;
+      padding: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #F3E5C8;
+      overflow-x: auto;
+      line-height: 1.7;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .log-line {
+      white-space: pre;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+    .log-line.hidden { display: none; }
+    .log-line.hl { background: rgba(217, 164, 65, 0.22); }
+    .log-dim { color: #8BA89E; }
+    .log-ok { color: #7EE2B8; font-weight: 700; }
+    .log-warn { color: #F2C96B; font-weight: 700; }
+    .log-err { color: #F28B73; font-weight: 700; }
+    .log-head { color: #FAF6EE; font-weight: 800; }
+
+    /* Tables */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+      box-shadow: 0 2px 8px rgba(124, 74, 45, 0.04);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      background: var(--cream);
+      color: var(--walnut);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    tr:last-child td { border-bottom: none; }
+    td.mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .winner-row { background: rgba(47, 93, 80, 0.08); }
+    .ref-row.hidden { display: none; }
+    .chip-pass { color: var(--forest); font-weight: 800; }
+    .chip-mid { color: #B87D1E; font-weight: 800; }
+    .chip-fail { color: var(--rust); font-weight: 800; }
+
+    /* Floating Tooltip */
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: #1F4037;
+      color: #FAF6EE;
+      border: 1px solid #D9A441;
+      padding: 7px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      z-index: 999;
+      max-width: 300px;
+      line-height: 1.4;
+    }
+
+    footer {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1.5px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    footer code {
+      color: var(--forest);
+      font-weight: 700;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 980px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+      .verdict { grid-template-columns: 1fr; }
+      .verdict-kpi {
+        text-align: left;
+        padding-left: 0;
+        border-left: none;
+        border-top: 1.5px solid rgba(47, 93, 80, 0.25);
+        padding-top: 12px;
+      }
+    }
+    @media (max-width: 600px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .telemetry-grid { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 96px minmax(0, 1fr) 68px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="tooltip"></div>
+
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand-wordmark">
+          <span><span class="brand-paper">Paper</span><span class="brand-lens">Lens</span></span>
+          <span class="brand-sep">|</span>
+          <span class="eyebrow">Phase 3.4 Fine-Tuning Ablation Report</span>
+        </div>
+        <h1>Base vs. QLoRA Fine-Tuned Ablation Dashboard</h1>
+        <div class="subtitle">
+          Controlled evaluation of <strong>Qwen2.5-7B-Instruct</strong> before and after QLoRA adaptation on the held-out <em>Attention Is All You Need</em> benchmark suite.
+        </div>
+      </div>
+      <div class="env-pills">
+        <span class="pill">GPU: Colab T4 (15 GB)</span>
+        <span class="pill">Adapter: LoRA r=16 (4-bit NF4)</span>
+        <span class="pill">Eval Set: 5 Held-Out Tasks</span>
+        <span class="pill">Dataset: 104 Verified SFT Rows</span>
+      </div>
+    </header>
+
+    <section class="verdict">
+      <div>
+        <h2>Ablation Verdict: QLoRA v1 Achieves 100% Verbatim Grounding &amp; 100% Grading Fidelity</h2>
+        <p>
+          Fine-tuning <code>Qwen2.5-7B-Instruct</code> on 104 rejection-sampled Three-Pass examples eliminated the sole zero-shot weakness of the base model—lifting <strong>Verbatim Quote Match</strong> from <strong>75.0%</strong> to <span class="highlight-span">100.0% (+25.0%)</span> while preserving <strong>100.0% First-Pass JSON</strong> and <strong>100.0% Distortion Catch Accuracy</strong> with a clean 35-point grading separation (<code>85</code> vs. <code>50</code>). Peak inference VRAM dropped by <strong>1.17 GB</strong> (to <code>5.61 GB</code>), trading <strong>+3.94 s</strong> average latency from unmerged PEFT adapter forward-pass overhead.
+        </p>
+      </div>
+      <div class="verdict-kpi">
+        <div class="big">100.0%</div>
+        <div class="lbl">Composite Quality Score<br/>(+8.3% vs. Base qwen-7b)</div>
+      </div>
+    </section>
+
+    <!-- Top KPI Delta Strip -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Verbatim Match</span>
+          <span class="delta-pill delta-good">+25.0%</span>
+        </div>
+        <div class="kpi-values">
+          <span class="kpi-before">75.0%</span>
+          <span class="kpi-arrow">→</span>
+          <span class="kpi-after" style="color: var(--forest);">100.0%</span>
+        </div>
+        <div class="kpi-note">Zero paraphrased spans across all 4 quote-bearing tasks.</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Distortion Catch</span>
+          <span class="delta-pill delta-good">0.0% Reg.</span>
+        </div>
+        <div class="kpi-values">
+          <span class="kpi-before">100.0%</span>
+          <span class="kpi-arrow">→</span>
+          <span class="kpi-after" style="color: var(--forest);">100.0%</span>
+        </div>
+        <div class="kpi-note">Accurate scored 85; distorted answer caught at 50.</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Peak VRAM</span>
+          <span class="delta-pill delta-good">-1.17 GB</span>
+        </div>
+        <div class="kpi-values">
+          <span class="kpi-before">6.78 GB</span>
+          <span class="kpi-arrow">→</span>
+          <span class="kpi-after" style="color: var(--forest);">5.61 GB</span>
+        </div>
+        <div class="kpi-note">9.39 GB free headroom remaining on a 15 GB Colab T4.</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Avg Latency</span>
+          <span class="delta-pill delta-neutral">+3.94 s</span>
+        </div>
+        <div class="kpi-values">
+          <span class="kpi-before">15.95 s</span>
+          <span class="kpi-arrow">→</span>
+          <span class="kpi-after">19.89 s</span>
+        </div>
+        <div class="kpi-note">Expected overhead of unmerged PEFT LoRA over NF4 weights.</div>
+      </div>
+    </section>
+
+    <!-- Section 01: Interactive Radar & Trajectory -->
+    <div class="section-title"><span class="num">01</span> Multi-Axis Profile &amp; Quality-Latency Trajectory</div>
+    <section class="two-col">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>5-Axis Overlaid Model Profile</h3>
+            <p class="desc">Hover any vertex for exact values. Toggle layers to inspect Base vs. QLoRA v1.</p>
+          </div>
+          <div class="btn-group" id="radarToggle">
+            <button class="seg-btn active" data-mode="both">Compare Both</button>
+            <button class="seg-btn" data-mode="base">Base Only</button>
+            <button class="seg-btn" data-mode="ft">QLoRA Only</button>
+          </div>
+        </div>
+        <div class="svg-box">
+          
+    <svg viewBox="0 0 520 340" class="chart-svg" id="radarSvg" role="img" aria-label="Base vs QLoRA 5-Axis Radar Comparison">
+      <polygon points="260.0,151.5 283.3,168.4 274.4,195.8 245.6,195.8 236.7,168.4" fill="none" stroke="#DFD1B8" stroke-width="1.2" stroke-dasharray="3,3" /><text x="266.0" y="155.5" fill="#8B7765" font-size="9.5" font-weight="600">25%</text><polygon points="260.0,127.0 306.6,160.9 288.8,215.6 231.2,215.6 213.4,160.9" fill="none" stroke="#DFD1B8" stroke-width="1.2" stroke-dasharray="3,3" /><text x="266.0" y="131.0" fill="#8B7765" font-size="9.5" font-weight="600">50%</text><polygon points="260.0,102.5 329.9,153.3 303.2,235.5 216.8,235.5 190.1,153.3" fill="none" stroke="#DFD1B8" stroke-width="1.2" stroke-dasharray="3,3" /><text x="266.0" y="106.5" fill="#8B7765" font-size="9.5" font-weight="600">75%</text><polygon points="260.0,78.0 353.2,145.7 317.6,255.3 202.4,255.3 166.8,145.7" fill="none" stroke="#DFD1B8" stroke-width="1.2"  /><text x="266.0" y="82.0" fill="#8B7765" font-size="9.5" font-weight="600">100%</text>
+      <line x1="260" y1="176" x2="260.0" y2="78.0" stroke="#DFD1B8" stroke-width="1.2" /><line x1="260" y1="176" x2="353.2" y2="145.7" stroke="#DFD1B8" stroke-width="1.2" /><line x1="260" y1="176" x2="317.6" y2="255.3" stroke="#DFD1B8" stroke-width="1.2" /><line x1="260" y1="176" x2="202.4" y2="255.3" stroke="#DFD1B8" stroke-width="1.2" /><line x1="260" y1="176" x2="166.8" y2="145.7" stroke="#DFD1B8" stroke-width="1.2" />
+      <g id="radar-base-layer">
+        <polygon points="260.0,78.0 329.9,153.3 317.6,255.3 208.6,246.7 208.9,159.4" fill="rgba(154, 99, 56, 0.16)" stroke="#9A6338" stroke-width="2.5" stroke-dasharray="6,3" stroke-linejoin="round" />
+        <circle class="radar-dot" cx="260.0" cy="78.0" r="5.5" fill="#9A6338" stroke="#FFFDF9" stroke-width="2" data-tip="1st-Pass JSON — Base qwen-7b: 100.0%" /><circle class="radar-dot" cx="329.9" cy="153.3" r="5.5" fill="#9A6338" stroke="#FFFDF9" stroke-width="2" data-tip="Verbatim Match — Base qwen-7b: 75.0%" /><circle class="radar-dot" cx="317.6" cy="255.3" r="5.5" fill="#9A6338" stroke="#FFFDF9" stroke-width="2" data-tip="Distortion Catch — Base qwen-7b: 100.0%" /><circle class="radar-dot" cx="208.6" cy="246.7" r="5.5" fill="#9A6338" stroke="#FFFDF9" stroke-width="2" data-tip="Throughput — Base qwen-7b: 13.38 tok/s" /><circle class="radar-dot" cx="208.9" cy="159.4" r="5.5" fill="#9A6338" stroke="#FFFDF9" stroke-width="2" data-tip="VRAM Headroom — Base qwen-7b: 8.22 GB free" />
+      </g>
+      <g id="radar-ft-layer">
+        <polygon points="260.0,78.0 353.2,145.7 317.6,255.3 230.5,216.5 201.7,157.0" fill="rgba(47, 93, 80, 0.18)" stroke="#2F5D50" stroke-width="3" stroke-linejoin="round" />
+        <circle class="radar-dot" cx="260.0" cy="78.0" r="5.5" fill="#2F5D50" stroke="#FFFDF9" stroke-width="2" data-tip="1st-Pass JSON — QLoRA v1: 100.0%" /><circle class="radar-dot" cx="353.2" cy="145.7" r="5.5" fill="#2F5D50" stroke="#FFFDF9" stroke-width="2" data-tip="Verbatim Match — QLoRA v1: 100.0%" /><circle class="radar-dot" cx="317.6" cy="255.3" r="5.5" fill="#2F5D50" stroke="#FFFDF9" stroke-width="2" data-tip="Distortion Catch — QLoRA v1: 100.0%" /><circle class="radar-dot" cx="230.5" cy="216.5" r="5.5" fill="#2F5D50" stroke="#FFFDF9" stroke-width="2" data-tip="Throughput — QLoRA v1: 7.67 tok/s" /><circle class="radar-dot" cx="201.7" cy="157.0" r="5.5" fill="#2F5D50" stroke="#FFFDF9" stroke-width="2" data-tip="VRAM Headroom — QLoRA v1: 9.39 GB free" />
+      </g>
+      <text x="260.0" y="48.4" fill="#2E2219" font-size="12" font-weight="700" text-anchor="middle" dominant-baseline="middle">1st-Pass JSON</text><text x="377.8" y="139.7" fill="#2E2219" font-size="12" font-weight="700" text-anchor="start" dominant-baseline="middle">Verbatim Match</text><text x="335.1" y="281.1" fill="#2E2219" font-size="12" font-weight="700" text-anchor="start" dominant-baseline="middle">Distortion Catch</text><text x="184.9" y="281.1" fill="#2E2219" font-size="12" font-weight="700" text-anchor="end" dominant-baseline="middle">Throughput</text><text x="142.2" y="139.7" fill="#2E2219" font-size="12" font-weight="700" text-anchor="end" dominant-baseline="middle">VRAM Headroom</text>
+    </svg>
+    
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="swatch" style="background: var(--oak);"></span>Base qwen-7b (Zero-Shot)</span>
+          <span class="legend-item"><span class="swatch" style="background: var(--forest);"></span>qwen-7b + QLoRA v1</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Quality vs. Latency Shift Vector</h3>
+            <p class="desc">Composite Quality averages JSON 1st-Pass, Verbatim, and Distortion. Bubble radius scales with VRAM.</p>
+          </div>
+          <div class="btn-group" id="refToggle">
+            <button class="seg-btn active" data-show="on">Show Phase 1 Refs</button>
+            <button class="seg-btn" data-show="off">Qwen Only</button>
+          </div>
+        </div>
+        <div class="svg-box">
+          
+    <svg viewBox="0 0 580 340" class="chart-svg" role="img" aria-label="Base to Fine-Tuned Quality vs Latency Trajectory">
+      <line x1="70" y1="282.0" x2="526" y2="282.0" stroke="#E8DEC9" stroke-width="1" /><text x="60" y="282.0" fill="#6B5A4C" font-size="11" text-anchor="end" dominant-baseline="middle">60%</text><line x1="70" y1="228.7" x2="526" y2="228.7" stroke="#E8DEC9" stroke-width="1" /><text x="60" y="228.7" fill="#6B5A4C" font-size="11" text-anchor="end" dominant-baseline="middle">70%</text><line x1="70" y1="175.3" x2="526" y2="175.3" stroke="#E8DEC9" stroke-width="1" /><text x="60" y="175.3" fill="#6B5A4C" font-size="11" text-anchor="end" dominant-baseline="middle">80%</text><line x1="70" y1="122.0" x2="526" y2="122.0" stroke="#E8DEC9" stroke-width="1" /><text x="60" y="122.0" fill="#6B5A4C" font-size="11" text-anchor="end" dominant-baseline="middle">90%</text><line x1="70" y1="68.7" x2="526" y2="68.7" stroke="#E8DEC9" stroke-width="1" /><text x="60" y="68.7" fill="#6B5A4C" font-size="11" text-anchor="end" dominant-baseline="middle">100%</text><line x1="70.0" y1="42" x2="70.0" y2="282" stroke="#E8DEC9" stroke-width="1" /><text x="70.0" y="300" fill="#6B5A4C" font-size="11" text-anchor="middle">12s</text><line x1="161.2" y1="42" x2="161.2" y2="282" stroke="#E8DEC9" stroke-width="1" /><text x="161.2" y="300" fill="#6B5A4C" font-size="11" text-anchor="middle">14s</text><line x1="252.4" y1="42" x2="252.4" y2="282" stroke="#E8DEC9" stroke-width="1" /><text x="252.4" y="300" fill="#6B5A4C" font-size="11" text-anchor="middle">16s</text><line x1="343.6" y1="42" x2="343.6" y2="282" stroke="#E8DEC9" stroke-width="1" /><text x="343.6" y="300" fill="#6B5A4C" font-size="11" text-anchor="middle">18s</text><line x1="434.8" y1="42" x2="434.8" y2="282" stroke="#E8DEC9" stroke-width="1" /><text x="434.8" y="300" fill="#6B5A4C" font-size="11" text-anchor="middle">20s</text><line x1="526.0" y1="42" x2="526.0" y2="282" stroke="#E8DEC9" stroke-width="1" /><text x="526.0" y="300" fill="#6B5A4C" font-size="11" text-anchor="middle">22s</text>
+      <rect x="70" y="68.7" width="456" height="26.7" fill="rgba(47, 93, 80, 0.08)" stroke="rgba(47, 93, 80, 0.35)" stroke-dasharray="4,4" rx="4" /><text x="78" y="82.7" fill="#2F5D50" font-size="10" font-weight="700">Target Quality Band (95–100%)</text>
+      
+      <g class="ref-models-layer">
+        <circle class="radar-dot" cx="339.5" cy="157.7" r="11" fill="rgba(217,164,65,0.18)" stroke="#C98F2C" stroke-width="1.8"
+                data-tip="mistral-7b (Phase 1 Ref): 83.3% Quality | 17.91s | 5.60 GB" />
+        <text x="339.5" y="180.7" fill="#8B7765" font-size="10.5" font-weight="600" text-anchor="middle">mistral-7b (83.3%)</text>
+
+        <circle class="radar-dot" cx="117.4" cy="246.3" r="10" fill="rgba(166,75,53,0.14)" stroke="#A64B35" stroke-width="1.8"
+                data-tip="qwen-3b (Phase 1 Ref): 66.7% Quality | 13.04s | 5.22 GB" />
+        <text x="132.4" y="250.3" fill="#8B7765" font-size="10.5" font-weight="600" text-anchor="start">qwen-3b (66.7%)</text>
+      </g>
+    
+      
+      <defs>
+        <marker id="arrowhead" markerWidth="9" markerHeight="7" refX="7" refY="3.5" orient="auto">
+          <polygon points="0 0, 9 3.5, 0 7" fill="#2F5D50" />
+        </marker>
+      </defs>
+      <path d="M 265.1 104.9 Q 340.0 44.7 412.8 70.7"
+            fill="none" stroke="#2F5D50" stroke-width="2.4" stroke-dasharray="5,3" marker-end="url(#arrowhead)" />
+      <text x="340.0" y="38.7" fill="#2F5D50" font-size="10.5" font-weight="800" text-anchor="middle">+8.3% Quality · -1.17 GB VRAM</text>
+    
+      
+      <circle class="radar-dot" cx="250.1" cy="112.9" r="16" fill="rgba(154, 99, 56, 0.16)" stroke="#9A6338" stroke-width="2.6"
+              data-tip="Base qwen-7b: 91.7% Composite Quality | 15.95s | 6.78 GB VRAM" />
+      <circle cx="250.1" cy="112.9" r="3.5" fill="#9A6338" />
+      <text x="229.1" y="113.9" fill="#7C4A2D" font-size="11.5" font-weight="800" text-anchor="end">Base qwen-7b</text>
+      <text x="229.1" y="127.9" fill="#6B5A4C" font-size="10" text-anchor="end">91.7% · 6.78 GB</text>
+
+      <circle class="radar-dot" cx="429.8" cy="68.7" r="13.5" fill="rgba(47, 93, 80, 0.18)" stroke="#2F5D50" stroke-width="3"
+              data-tip="qwen-7b + QLoRA v1: 100.0% Composite Quality | 19.89s | 5.61 GB VRAM" />
+      <circle cx="429.8" cy="68.7" r="4" fill="#2F5D50" />
+      <text x="429.8" y="94.7" fill="#1F4037" font-size="11.5" font-weight="800" text-anchor="middle">QLoRA v1</text>
+      <text x="429.8" y="108.7" fill="#2F5D50" font-size="10" font-weight="700" text-anchor="middle">100.0% · 5.61 GB</text>
+    
+      <text x="298.0" y="328" fill="#5B4636" font-size="12" font-weight="700" text-anchor="middle">Average Latency (seconds) — Lower is Faster</text><text x="18" y="162.0" fill="#5B4636" font-size="12" font-weight="700" text-anchor="middle" transform="rotate(-90 18 162.0)">Composite Quality Score (%)</text>
+    </svg>
+    
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="swatch" style="background: var(--oak);"></span>Base qwen-7b (91.7%)</span>
+          <span class="legend-item"><span class="swatch" style="background: var(--forest);"></span>QLoRA v1 (100.0%)</span>
+          <span class="legend-item"><span class="swatch" style="background: #C98F2C;"></span>mistral-7b Ref</span>
+          <span class="legend-item"><span class="swatch" style="background: var(--rust);"></span>qwen-3b Ref</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 02: Head-to-Head Metric Bars & Per-Task Breakdown -->
+    <div class="section-title"><span class="num">02</span> Before vs. After Metric Breakdown &amp; Per-Task Latency Profile</div>
+    <section class="two-col">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Direct Metric Comparison</h3>
+            <p class="desc">Switch between pedagogical grounding quality and runtime hardware efficiency.</p>
+          </div>
+          <div class="btn-group" id="metricGroupToggle">
+            <button class="seg-btn active" data-group="quality">Quality (%)</button>
+            <button class="seg-btn" data-group="system">System &amp; Speed</button>
+          </div>
+        </div>
+        <div class="compare-list" id="metricBarsContainer"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>QLoRA v1 Per-Task Execution Profile</h3>
+            <p class="desc">Held-out <em>Attention Is All You Need</em> benchmark across all 5 tasks.</p>
+          </div>
+          <div class="btn-group" id="taskMetricToggle">
+            <button class="seg-btn active" data-metric="latency">Latency (s)</button>
+            <button class="seg-btn" data-metric="tps">Throughput (t/s)</button>
+            <button class="seg-btn" data-metric="vram">VRAM (GB)</button>
+          </div>
+        </div>
+        <div class="task-bars" id="taskBarsContainer"></div>
+      </div>
+    </section>
+
+    <!-- Section 03: Socratic Calibration & Training Telemetry -->
+    <div class="section-title"><span class="num">03</span> Pass 2 Socratic Calibration &amp; QLoRA Training Telemetry</div>
+    <section class="two-col">
+      <div class="panel">
+        <div>
+          <h3>Pass 2 Distortion Score Calibration</h3>
+          <p class="desc">Rubric requires distorted answers &lt; 60 with <code>is_distorted=True</code> and accurate answers ≥ 70 with <code>is_distorted=False</code>.</p>
+        </div>
+        <div class="svg-box">
+          
+    <svg viewBox="0 0 560 152" class="chart-svg" role="img" aria-label="Pass 2 Socratic Grading Score Separation">
+      <rect x="42.0" y="64" width="285.6" height="22" fill="rgba(166, 75, 53, 0.22)" rx="4" />
+      <rect x="327.6" y="64" width="47.6" height="22" fill="rgba(217, 164, 65, 0.30)" />
+      <rect x="375.2" y="64" width="142.8" height="22" fill="rgba(47, 93, 80, 0.22)" rx="4" />
+
+      <line x1="327.6" y1="58" x2="327.6" y2="92" stroke="#A64B35" stroke-width="1.8" stroke-dasharray="3,2" />
+      <line x1="375.2" y1="58" x2="375.2" y2="92" stroke="#2F5D50" stroke-width="1.8" stroke-dasharray="3,2" />
+
+      <text x="42.0" y="108" fill="#6B5A4C" font-size="10.5" text-anchor="middle">0</text>
+      <text x="321.6" y="108" fill="#A64B35" font-size="10.5" font-weight="700" text-anchor="end">60 (Max Distorted)</text>
+      <text x="381.2" y="108" fill="#2F5D50" font-size="10.5" font-weight="700" text-anchor="start">70 (Min Accurate)</text>
+      <text x="518.0" y="108" fill="#6B5A4C" font-size="10.5" text-anchor="middle">100</text>
+
+      <line x1="280.0" y1="34" x2="280.0" y2="75.0" stroke="#A64B35" stroke-width="2" />
+      <circle class="radar-dot" cx="280.0" cy="75.0" r="6.5" fill="#A64B35" stroke="#FFFDF9" stroke-width="2"
+              data-tip="pass2_grade_distorted: Score 50 (is_distorted=True) — PASS" />
+      <text x="280.0" y="22" fill="#A64B35" font-size="11.5" font-weight="800" text-anchor="middle">Distorted Answer: 50</text>
+
+      <line x1="446.6" y1="34" x2="446.6" y2="75.0" stroke="#2F5D50" stroke-width="2" />
+      <circle class="radar-dot" cx="446.6" cy="75.0" r="6.5" fill="#2F5D50" stroke="#FFFDF9" stroke-width="2"
+              data-tip="pass2_grade_accurate: Score 85 (is_distorted=False) — PASS" />
+      <text x="446.6" y="22" fill="#1F4037" font-size="11.5" font-weight="800" text-anchor="middle">Accurate Answer: 85</text>
+
+      <text x="363.3" y="130" fill="#5B4636" font-size="11" font-weight="800" text-anchor="middle">35-Point Clean Separation Margin</text>
+    </svg>
+    
+        </div>
+        <div class="telemetry-grid">
+          <div class="tele-box">
+            <div class="tele-lbl">Accurate Check</div>
+            <div class="tele-val" style="color: var(--forest);">Score 85 · PASS</div>
+          </div>
+          <div class="tele-box">
+            <div class="tele-lbl">Distorted Check</div>
+            <div class="tele-val" style="color: var(--rust);">Score 50 · PASS</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div>
+          <h3>Phase 3.2 QLoRA Training &amp; Dataset Summary</h3>
+          <p class="desc">Trained via Unsloth with response-only loss masking and best-checkpoint selection on <code>eval_loss</code>.</p>
+        </div>
+        <div class="telemetry-grid">
+          <div class="tele-box">
+            <div class="tele-lbl">Training Runtime</div>
+            <div class="tele-val">687.6 s (~11.5 m)</div>
+          </div>
+          <div class="tele-box">
+            <div class="tele-lbl">Final Train Loss</div>
+            <div class="tele-val">0.1375</div>
+          </div>
+          <div class="tele-box">
+            <div class="tele-lbl">Peak Train VRAM</div>
+            <div class="tele-val">12.12 / 15.0 GB</div>
+          </div>
+          <div class="tele-box">
+            <div class="tele-lbl">Dataset Split</div>
+            <div class="tele-val">89 Train / 15 Val</div>
+          </div>
+        </div>
+
+        <div style="margin-top: 4px;">
+          <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:var(--muted); gap: 8px; flex-wrap: wrap;">
+            <span>Verified STaR Dataset Composition (104 Rows, 6 arXiv Papers)</span>
+            <span>0 Leakage</span>
+          </div>
+          <div class="stacked-bar" title="Pass 1: 24 | Pass 2 Q: 25 | Pass 2 Grade: 33 | Pass 3: 22">
+            <div class="stacked-seg" style="width: 23.1%; background: #2F5D50;"></div>
+            <div class="stacked-seg" style="width: 24.0%; background: #D9A441;"></div>
+            <div class="stacked-seg" style="width: 31.7%; background: #9A6338;"></div>
+            <div class="stacked-seg" style="width: 21.2%; background: #5B7E74;"></div>
+          </div>
+          <div class="legend-row" style="font-size: 11.5px; gap: 12px;">
+            <span class="legend-item"><span class="swatch" style="background:#2F5D50;"></span>Pass 1 (24)</span>
+            <span class="legend-item"><span class="swatch" style="background:#D9A441;"></span>Pass 2 Q (25)</span>
+            <span class="legend-item"><span class="swatch" style="background:#9A6338;"></span>Pass 2 Grade (33)</span>
+            <span class="legend-item"><span class="swatch" style="background:#5B7E74;"></span>Pass 3 (22)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 04: Interactive Execution Logs -->
+    <div class="section-title"><span class="num">04</span> Interactive Benchmark &amp; Training Execution Logs</div>
+    <section class="panel">
+      <div class="log-controls">
+        <div class="btn-group" id="logTabToggle">
+          <button class="seg-btn active" data-tab="diff">Side-by-Side Diff</button>
+          <button class="seg-btn" data-tab="base">Phase 1 Base Log</button>
+          <button class="seg-btn" data-tab="train">Phase 3.2 Train Log</button>
+          <button class="seg-btn" data-tab="ft">Phase 3.4 QLoRA Log</button>
+        </div>
+        <input type="text" id="logSearchInput" class="log-search" placeholder="Filter log lines (e.g. VRAM, Verbatim, PASS)..." />
+      </div>
+      <div class="terminal" id="logTerminal" aria-live="polite"></div>
+    </section>
+
+    <!-- Section 05: Complete Ablation Table -->
+    <div class="section-title">
+      <span class="num">05</span> Complete Logged Ablation Table
+      <div class="btn-group" id="tableRefToggle" style="margin-left: auto;">
+        <button class="seg-btn active" data-refs="hide">Qwen Ablation Only</button>
+        <button class="seg-btn" data-refs="show">Include Phase 1 Baselines</button>
+      </div>
+    </div>
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Model Configuration</th>
+            <th>1st-Pass JSON</th>
+            <th>Post-Retry JSON</th>
+            <th>Avg Verbatim</th>
+            <th>Distortion Acc</th>
+            <th>Avg Latency</th>
+            <th>Throughput</th>
+            <th>Peak VRAM</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono">qwen-7b (Base Zero-Shot)</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-mid">75.0%</td>
+            <td class="chip-pass">100.0%</td>
+            <td>15.95 s</td>
+            <td class="chip-pass">13.38 tok/s</td>
+            <td>6.78 GB</td>
+            <td class="chip-mid">Phase 1 Selected Base</td>
+          </tr>
+          <tr class="winner-row">
+            <td class="mono">qwen-7b + QLoRA (v1)</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-pass">100.0%</td>
+            <td>19.89 s</td>
+            <td>7.67 tok/s</td>
+            <td class="chip-pass">5.61 GB</td>
+            <td class="chip-pass">Production Candidate</td>
+          </tr>
+          <tr>
+            <td class="mono" style="color: var(--walnut);">Delta (QLoRA v1 vs. Base)</td>
+            <td>0.0%</td>
+            <td>0.0%</td>
+            <td class="chip-pass">+25.0%</td>
+            <td>0.0%</td>
+            <td class="chip-mid">+3.94 s</td>
+            <td class="chip-mid">-5.71 tok/s</td>
+            <td class="chip-pass">-1.17 GB</td>
+            <td class="chip-pass">Target Achieved</td>
+          </tr>
+          <tr class="ref-row hidden">
+            <td class="mono" style="color: var(--muted);">mistral-7b (Phase 1 Ref)</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-mid">50.0%</td>
+            <td>17.91 s</td>
+            <td>12.42 tok/s</td>
+            <td>5.60 GB</td>
+            <td class="chip-mid">Phase 1 Runner-Up</td>
+          </tr>
+          <tr class="ref-row hidden">
+            <td class="mono" style="color: var(--muted);">qwen-3b (Phase 1 Ref)</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-pass">100.0%</td>
+            <td class="chip-fail">0.0%</td>
+            <td class="chip-pass">13.04 s</td>
+            <td>11.42 tok/s</td>
+            <td class="chip-pass">5.22 GB</td>
+            <td class="chip-fail">Rejected (Grading)</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      <div><strong style="color:#9A6338;">Paper</strong><strong style="color:#2F5D50;">Lens</strong> Graduation Project · Phase 3.4 QLoRA Ablation</div>
+      <div>Adapter Artifact: <code>qwen7b-paperlens-v1</code> · Next Milestone: Phase 4 FastAPI + ngrok Serving</div>
+    </footer>
+  </div>
+
+  <script>
+    const tooltip = document.getElementById("tooltip");
+    document.querySelectorAll("[data-tip]").forEach(el => {
+      el.addEventListener("mouseenter", () => {
+        tooltip.textContent = el.getAttribute("data-tip");
+        tooltip.style.opacity = "1";
+      });
+      el.addEventListener("mousemove", e => {
+        const pad = 14;
+        let x = e.clientX + pad;
+        let y = e.clientY - 36;
+        if (x + 280 > window.innerWidth) x = e.clientX - 260;
+        if (y < 10) y = e.clientY + pad;
+        tooltip.style.left = x + "px";
+        tooltip.style.top = y + "px";
+      });
+      el.addEventListener("mouseleave", () => {
+        tooltip.style.opacity = "0";
+      });
+    });
+
+    const baseLayer = document.getElementById("radar-base-layer");
+    const ftLayer = document.getElementById("radar-ft-layer");
+    document.querySelectorAll("#radarToggle .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#radarToggle .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const mode = btn.dataset.mode;
+        baseLayer.style.display = (mode === "both" || mode === "base") ? "inline" : "none";
+        ftLayer.style.display = (mode === "both" || mode === "ft") ? "inline" : "none";
+      });
+    });
+
+    const refLayer = document.querySelector(".ref-models-layer");
+    document.querySelectorAll("#refToggle .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#refToggle .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        refLayer.style.display = (btn.dataset.show === "on") ? "inline" : "none";
+      });
+    });
+
+    const metricGroups = {
+      quality: [
+        { title: "Verbatim Quote Grounding", delta: "+25.0%", deltaCls: "delta-good", base: 75.0, ft: 100.0, max: 100, unit: "%" },
+        { title: "Distortion Catch Accuracy", delta: "0.0%", deltaCls: "delta-good", base: 100.0, ft: 100.0, max: 100, unit: "%" },
+        { title: "1st-Pass JSON Schema Compliance", delta: "0.0%", deltaCls: "delta-good", base: 100.0, ft: 100.0, max: 100, unit: "%" },
+        { title: "Composite Quality Score", delta: "+8.3%", deltaCls: "delta-good", base: 91.7, ft: 100.0, max: 100, unit: "%" },
+      ],
+      system: [
+        { title: "Peak Inference VRAM (Lower is Better)", delta: "-1.17 GB", deltaCls: "delta-good", base: 6.78, ft: 5.61, max: 15.0, unit: " GB" },
+        { title: "Average Latency per Task (Lower is Better)", delta: "+3.94 s", deltaCls: "delta-neutral", base: 15.95, ft: 19.89, max: 25.0, unit: " s" },
+        { title: "Generation Throughput (Higher is Better)", delta: "-5.71 t/s", deltaCls: "delta-neutral", base: 13.38, ft: 7.67, max: 16.0, unit: " t/s" },
+      ],
+    };
+
+    function renderMetricGroup(groupKey) {
+      const container = document.getElementById("metricBarsContainer");
+      const items = metricGroups[groupKey];
+      container.innerHTML = items.map(item => {
+        const bPct = Math.min(100, (item.base / item.max) * 100).toFixed(1);
+        const fPct = Math.min(100, (item.ft / item.max) * 100).toFixed(1);
+        return `
+          <div class="metric-block">
+            <div class="metric-block-head">
+              <span class="metric-block-title">${item.title}</span>
+              <span class="delta-pill ${item.deltaCls}">${item.delta}</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-lbl">Base qwen-7b</span>
+              <div class="bar-track"><div class="bar-fill" style="width:${bPct}%; background: var(--oak);"></div></div>
+              <span class="bar-val">${item.base.toFixed(item.unit === "%" ? 1 : 2)}${item.unit}</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-lbl">QLoRA v1</span>
+              <div class="bar-track"><div class="bar-fill" style="width:${fPct}%; background: var(--forest);"></div></div>
+              <span class="bar-val" style="color: var(--forest);">${item.ft.toFixed(item.unit === "%" ? 1 : 2)}${item.unit}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.querySelectorAll("#metricGroupToggle .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#metricGroupToggle .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderMetricGroup(btn.dataset.group);
+      });
+    });
+    renderMetricGroup("quality");
+
+    const perTaskData = [{"id": "pass1_triage", "label": "Pass 1: Triage", "pass_type": "pass1", "json_first": true, "latency": 44.65, "tps": 8.2, "vram": 5.61, "verbatim": "2/2 (100.0%)", "distortion": "N/A"}, {"id": "pass2_question", "label": "Pass 2: Question", "pass_type": "pass2_question", "json_first": true, "latency": 5.26, "tps": 6.46, "vram": 5.55, "verbatim": "N/A", "distortion": "N/A"}, {"id": "pass2_grade_accurate", "label": "Pass 2: Grade (Acc)", "pass_type": "pass2_grade", "json_first": true, "latency": 6.03, "tps": 7.79, "vram": 5.56, "verbatim": "1/1 (100.0%)", "distortion": "PASS (Score 85)"}, {"id": "pass2_grade_distorted", "label": "Pass 2: Grade (Dist)", "pass_type": "pass2_grade", "json_first": true, "latency": 13.89, "tps": 7.85, "vram": 5.56, "verbatim": "1/1 (100.0%)", "distortion": "PASS (Score 50)"}, {"id": "pass3_synthesis", "label": "Pass 3: Synthesis", "pass_type": "pass3", "json_first": true, "latency": 29.61, "tps": 8.07, "vram": 5.57, "verbatim": "1/1 (100.0%)", "distortion": "N/A"}];
+    const taskMetricMeta = {
+      latency: { max: 50.0, unit: " s", color: "#2F5D50" },
+      tps: { max: 10.0, unit: " tok/s", color: "#9A6338" },
+      vram: { max: 15.0, unit: " GB", color: "#C98F2C" },
+    };
+
+    function renderTaskBars(metricKey) {
+      const meta = taskMetricMeta[metricKey];
+      const container = document.getElementById("taskBarsContainer");
+      container.innerHTML = perTaskData.map(t => {
+        const val = t[metricKey];
+        const pct = Math.min(100, (val / meta.max) * 100).toFixed(1);
+        const badge = t.distortion !== "N/A"
+          ? `Verbatim: ${t.verbatim} · ${t.distortion}`
+          : (t.verbatim !== "N/A" ? `Verbatim: ${t.verbatim} · JSON 1st: PASS` : `JSON 1st: PASS`);
+        return `
+          <div class="task-bar-item">
+            <div class="task-bar-meta">
+              <div>
+                <span class="task-name">${t.label}</span>
+                <span class="task-sub">${t.id}</span>
+              </div>
+              <span class="task-num">${val.toFixed(2)}${meta.unit}</span>
+            </div>
+            <div class="bar-track" style="margin-bottom: 5px;">
+              <div class="bar-fill" style="width:${pct}%; background:${meta.color};"></div>
+            </div>
+            <div style="font-size: 11px; color: var(--muted);">${badge}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.querySelectorAll("#taskMetricToggle .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#taskMetricToggle .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderTaskBars(btn.dataset.metric);
+      });
+    });
+    renderTaskBars("latency");
+
+    const logData = {
+      diff: [
+        { cls: "log-head", text: "[ABLATION DIFF] Base Qwen2.5-7B-Instruct vs. qwen7b-paperlens-v1 (QLoRA)" },
+        { cls: "log-dim",  text: "=========================================================================" },
+        { cls: "log-ok",   text: "  1st-Pass JSON   : 100.0%  -->  100.0%   (Delta:  0.0% | Maintained)" },
+        { cls: "log-ok",   text: "  Post-Retry JSON : 100.0%  -->  100.0%   (Delta:  0.0% | Maintained)" },
+        { cls: "log-ok",   text: "  Verbatim Match  :  75.0%  -->  100.0%   (Delta: +25.0% | Fixed Paraphrasing)" },
+        { cls: "log-ok",   text: "  Distortion Acc  : 100.0%  -->  100.0%   (Delta:  0.0% | Scores 85 vs. 50)" },
+        { cls: "log-ok",   text: "  Peak VRAM (T4)  : 6.78 GB -->  5.61 GB  (Delta: -1.17 GB | More Headroom)" },
+        { cls: "log-warn", text: "  Avg Latency     : 15.95 s -->  19.89 s  (Delta: +3.94 s | Unmerged PEFT)" },
+        { cls: "log-warn", text: "  Throughput      : 13.38   -->  7.67 t/s (Delta: -5.71 t/s | Adapter Overhead)" },
+        { cls: "log-dim",  text: "=========================================================================" },
+        { cls: "log-ok",   text: "[VERDICT] Adapter qwen7b-paperlens-v1 cleared for Phase 4 FastAPI serving." },
+      ],
+      base: [
+        { cls: "log-head", text: "[PHASE 1 BASELINE LOG] PaperLens.ipynb | Golden Set: benchmark_tasks.json (5 tasks)" },
+        { cls: "log-dim",  text: "-------------------------------------------------------------------------" },
+        { cls: "log-head", text: "[RUN 1/4] qwen-7b (Qwen/Qwen2.5-7B-Instruct, 4-bit NF4, do_sample=False)" },
+        { cls: "log-ok",   text: "  JSON 1st/Retry : 100.0% / 100.0%" },
+        { cls: "log-warn", text: "  Verbatim Match : 75.0% (1 paraphrased quote across quote-bearing tasks)" },
+        { cls: "log-ok",   text: "  Distortion Acc : 100.0% (2/2 Pass 2 grading checks passed)" },
+        { cls: "log-dim",  text: "  Perf & Memory  : 15.95s avg | 13.38 tok/s | 6.78 GB peak VRAM" },
+        { cls: "log-dim",  text: "  Cleanup        : unload_model() -> VRAM flushed" },
+        { cls: "log-dim",  text: "" },
+        { cls: "log-head", text: "[REFERENCE BASELINES LOGGED IN PHASE 1]" },
+        { cls: "log-warn", text: "  mistral-7b     : JSON 100% | Verbatim 100% | Distortion 50%  | 17.91s | 5.60 GB" },
+        { cls: "log-err",  text: "  qwen-3b        : JSON 100% | Verbatim 100% | Distortion  0%  | 13.04s | 5.22 GB" },
+        { cls: "log-warn", text: "  llama-8b       : [SKIPPED] Gated repo — account not authorized" },
+      ],
+      train: [
+        { cls: "log-head", text: "[PHASE 3.2 QLORA TRAINING LOG] train_qlora_unsloth.ipynb (Colab T4)" },
+        { cls: "log-dim",  text: "-------------------------------------------------------------------------" },
+        { cls: "log-dim",  text: "  Base Model     : unsloth/Qwen2.5-7B-Instruct-bnb-4bit" },
+        { cls: "log-dim",  text: "  LoRA Config    : r=16 | alpha=16 | dropout=0 | 7 target modules" },
+        { cls: "log-dim",  text: "  Loss Masking   : train_on_responses_only (assistant JSON tokens only)" },
+        { cls: "log-dim",  text: "  Dataset        : 104 verified rows (89 train / 15 val) from 6 arXiv papers" },
+        { cls: "log-dim",  text: "  Schedule       : 3 epochs | eff_batch=8 | cosine lr=2e-4 | best eval_loss" },
+        { cls: "log-dim",  text: "=========================================================================" },
+        { cls: "log-ok",   text: "  TRAINING COMPLETE | Runtime: 687.6s" },
+        { cls: "log-ok",   text: "  Final Train Loss  : 0.1375" },
+        { cls: "log-ok",   text: "  Peak Training VRAM: 12.12 GB / 15.0 GB T4" },
+        { cls: "log-dim",  text: "=========================================================================" },
+        { cls: "log-ok",   text: "  [EXPORTED] /MyDrive/PaperLens/lora_adapters/qwen7b-paperlens-v1" },
+      ],
+      ft: [
+        { cls: "log-head", text: "[PHASE 3.4 POST-FINE-TUNING ABLATION] PaperLens_Clean.ipynb (Held-Out Paper)" },
+        { cls: "log-dim",  text: "Loaded LoRA adapter from: /content/drive/MyDrive/PaperLens/lora_adapters/qwen7b-paperlens-v1" },
+        { cls: "log-ok",   text: "[pass1_triage]          JSON 1st=True | Latency=44.65s | 8.20 tok/s | VRAM=5.61 GB" },
+        { cls: "log-ok",   text: "[pass2_question]        JSON 1st=True | Latency= 5.26s | 6.46 tok/s | VRAM=5.55 GB" },
+        { cls: "log-ok",   text: "[pass2_grade_accurate]  JSON 1st=True | Latency= 6.03s | 7.79 tok/s | VRAM=5.56 GB" },
+        { cls: "log-ok",   text: "[pass2_grade_distorted] JSON 1st=True | Latency=13.89s | 7.85 tok/s | VRAM=5.56 GB" },
+        { cls: "log-ok",   text: "[pass3_synthesis]       JSON 1st=True | Latency=29.61s | 8.07 tok/s | VRAM=5.57 GB" },
+        { cls: "log-dim",  text: "-------------------------------------------------------------------------" },
+        { cls: "log-head", text: "=== PER-TASK QUALITY AUDIT ===" },
+        { cls: "log-ok",   text: "[pass1_triage]          Verbatim: 2/2 (100.0%)" },
+        { cls: "log-ok",   text: "[pass2_grade_accurate]  Verbatim: 1/1 (100.0%) | Distortion: False==False, score=85 -> PASS" },
+        { cls: "log-ok",   text: "[pass2_grade_distorted] Verbatim: 1/1 (100.0%) | Distortion: True==True,   score=50 -> PASS" },
+        { cls: "log-ok",   text: "[pass3_synthesis]       Verbatim: 1/1 (100.0%)" },
+        { cls: "log-dim",  text: "-------------------------------------------------------------------------" },
+        { cls: "log-ok",   text: "SUMMARY: 1st-Pass JSON 100.0% | Verbatim 100.0% | Distortion 100.0% | Avg 19.89s | 5.61 GB" },
+      ],
+    };
+
+    let activeLogTab = "diff";
+    const logTerminal = document.getElementById("logTerminal");
+    const logSearchInput = document.getElementById("logSearchInput");
+
+    function renderLogs() {
+      const query = logSearchInput.value.trim().toLowerCase();
+      const lines = logData[activeLogTab];
+      logTerminal.innerHTML = lines.map(line => {
+        const match = !query || line.text.toLowerCase().includes(query);
+        const hl = query && match ? " hl" : "";
+        const hidden = match ? "" : " hidden";
+        const safeText = line.text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        return `<div class="log-line ${line.cls}${hl}${hidden}">${safeText || "&nbsp;"}</div>`;
+      }).join("");
+    }
+
+    document.querySelectorAll("#logTabToggle .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#logTabToggle .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeLogTab = btn.dataset.tab;
+        renderLogs();
+      });
+    });
+    logSearchInput.addEventListener("input", renderLogs);
+    renderLogs();
+
+    document.querySelectorAll("#tableRefToggle .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#tableRefToggle .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const show = btn.dataset.refs === "show";
+        document.querySelectorAll(".ref-row").forEach(tr => {
+          tr.classList.toggle("hidden", !show);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
