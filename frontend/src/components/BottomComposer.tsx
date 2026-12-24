@@ -3,7 +3,9 @@ import {
   ChevronDown,
   CornerDownLeft,
   HelpCircle,
+  Layers,
   Paperclip,
+  Pin,
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
@@ -31,7 +33,9 @@ export function BottomComposer() {
     chatErrors,
     chatNotices,
     requestedSectionQuery,
+    requestedPass3NotesTransfer,
     pass2AnswerDrafts,
+    pass3NotesDrafts,
     setActivePass,
     uploadPaperFiles,
     runPass1Triage,
@@ -39,6 +43,9 @@ export function BottomComposer() {
     submitPass2Answer,
     skipPendingQuestion,
     setPass2AnswerDraft,
+    setPass3NotesDraft,
+    mergePass3NotesDraft,
+    runPass3Synthesis,
     openSettingsModal,
     setChatError,
     setChatNotice,
@@ -48,8 +55,10 @@ export function BottomComposer() {
   const sectionListboxId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const sectionInputRef = useRef<HTMLInputElement | null>(null);
+  const pass3TextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const comboContainerRef = useRef<HTMLDivElement | null>(null);
   const lastConsumedSectionSeqRef = useRef<number>(0);
+  const lastConsumedPass3SeqRef = useRef<number>(0);
 
   const [sectionDrafts, setSectionDrafts] = useState<Record<string, string>>({});
   const [difficultyByChat, setDifficultyByChat] = useState<Record<string, Difficulty>>({});
@@ -66,6 +75,7 @@ export function BottomComposer() {
   const sectionQuery = sectionDrafts[activeNotebook.id] ?? '';
   const difficulty: Difficulty = difficultyByChat[activeNotebook.id] ?? 'medium';
   const answerDraft = pass2AnswerDrafts[activeNotebook.id] ?? '';
+  const pass3Draft = pass3NotesDrafts[activeNotebook.id] ?? '';
 
   // Consume Section Navigator -> Pass 2 prefill requests
   useEffect(() => {
@@ -87,6 +97,27 @@ export function BottomComposer() {
       sectionInputRef.current?.focus();
     });
   }, [requestedSectionQuery, activeNotebook.id]);
+
+  // Consume Right Drawer "Send Notes to Pass 3" requests non-destructively
+  useEffect(() => {
+    if (
+      !requestedPass3NotesTransfer ||
+      requestedPass3NotesTransfer.chatId !== activeNotebook.id ||
+      requestedPass3NotesTransfer.seq <= lastConsumedPass3SeqRef.current
+    ) {
+      return;
+    }
+
+    lastConsumedPass3SeqRef.current = requestedPass3NotesTransfer.seq;
+    mergePass3NotesDraft(activeNotebook.id, requestedPass3NotesTransfer.notes);
+    if (pass3TextareaRef.current) {
+      pass3TextareaRef.current.focus();
+    } else {
+      requestAnimationFrame(() => {
+        pass3TextareaRef.current?.focus();
+      });
+    }
+  }, [requestedPass3NotesTransfer, activeNotebook.id, mergePass3NotesDraft]);
 
   // Close section listbox on outside click or notebook change
   useEffect(() => {
@@ -152,6 +183,21 @@ export function BottomComposer() {
     event.preventDefault();
     if (!hasPaper || !pendingQuestion || isLocked || answerDraft.trim().length === 0) return;
     void submitPass2Answer(answerDraft);
+  }
+
+  function handleFillPinnedNotes() {
+    if (!hasPaper || isLocked || activeNotebook.pinnedNotes.length === 0) return;
+    mergePass3NotesDraft(
+      activeNotebook.id,
+      activeNotebook.pinnedNotes.map((note) => note.text),
+    );
+    pass3TextareaRef.current?.focus();
+  }
+
+  function handlePass3Submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!hasPaper || isLocked || pass3Draft.trim().length === 0) return;
+    void runPass3Synthesis(pass3Draft);
   }
 
   const cachedSections = activeNotebook.sections;
@@ -535,14 +581,69 @@ export function BottomComposer() {
               </form>
             )}
 
-            {currentPass === 3 && (
+            {currentPass === 3 && !hasPaper && (
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-                  {hasPaper
-                    ? 'Pass 3: Synthesis & Anti-Echo-Chamber Memory — curate verified notes from Pass 2 to synthesize research nuggets.'
-                    : 'Attach or select a research paper PDF above to start Pass 3 synthesis.'}
+                  Attach or select a research paper PDF above to start Pass 3 synthesis.
                 </p>
               </div>
+            )}
+
+            {currentPass === 3 && hasPaper && (
+              <form onSubmit={handlePass3Submit} className="space-y-2.5">
+                <textarea
+                  ref={pass3TextareaRef}
+                  rows={3}
+                  aria-label="Verified student notes"
+                  disabled={isLocked}
+                  value={pass3Draft}
+                  onChange={(event) => setPass3NotesDraft(activeNotebook.id, event.target.value)}
+                  placeholder="Enter or fill your verified notes from Pass 2 to synthesize research nuggets and counter-perspectives..."
+                  className="w-full resize-y rounded-xl border px-3 py-2 text-sm leading-relaxed transition-colors disabled:opacity-55"
+                  style={{
+                    backgroundColor: 'var(--bg)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text)',
+                  }}
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {activeNotebook.pinnedNotes.length > 0 ? (
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={handleFillPinnedNotes}
+                      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-black/[0.02] disabled:opacity-45"
+                      style={{
+                        backgroundColor: 'var(--sidebar-bg)',
+                        borderColor: 'var(--border)',
+                        color: 'var(--text)',
+                      }}
+                    >
+                      <Pin
+                        className="h-3.5 w-3.5"
+                        style={{ color: 'var(--forest)' }}
+                        aria-hidden="true"
+                      />
+                      <span>Fill pinned notes</span>
+                    </button>
+                  ) : (
+                    <span className="text-xs" style={{ color: 'var(--muted)' }}>
+                      Pin accurate Pass 2 notes in Sources &amp; Notes or write yours above.
+                    </span>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={isLocked || pass3Draft.trim().length === 0}
+                    className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-45"
+                    style={{ backgroundColor: 'var(--forest)' }}
+                  >
+                    <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                    Synthesize Nuggets
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         </section>

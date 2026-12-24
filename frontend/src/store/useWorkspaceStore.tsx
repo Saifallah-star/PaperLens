@@ -18,6 +18,7 @@ import type {
   AssistantPass1Message,
   AssistantPass2GradeMessage,
   AssistantPass2QuestionMessage,
+  AssistantPass3Message,
   BackendConnectionStatus,
   CachedPaperMetadata,
   ChatMessage,
@@ -34,6 +35,7 @@ import type {
   UserPass1Message,
   UserPass2AnswerMessage,
   UserPass2QuestionMessage,
+  UserPass3Message,
   WorkspaceMode,
   WorkspaceStorageEnvelope,
 } from '../types/paperlens';
@@ -43,6 +45,7 @@ import {
   validatePdfFile,
   type PaperAttachmentInput,
 } from '../utils/notebook';
+import { mergePinnedNotesIntoDraft } from '../utils/pass3';
 import {
   MAX_CONNECTION_LOGS,
   createEmptyNotebook,
@@ -132,6 +135,7 @@ export interface WorkspaceContextValue {
   requestedSectionQuery: RequestedSectionQuery | null;
   requestedPass3NotesTransfer: RequestedPass3NotesTransfer | null;
   pass2AnswerDrafts: Record<string, string>;
+  pass3NotesDrafts: Record<string, string>;
 
   // Transport seam for downstream tickets
   getTransport: () => PaperLensTransport | null;
@@ -184,12 +188,15 @@ export interface WorkspaceContextValue {
   submitPass2Answer: (studentAnswer: string, targetChatId?: string) => Promise<boolean>;
   skipPendingQuestion: (targetChatId?: string) => void;
 
-  // Pinned Verified Notes CRUD & Pass 3 transfer seam
+  // Pinned Verified Notes CRUD & Pass 3 transfer/synthesis seams
   togglePinGradeMessage: (gradeMessageId: string, targetChatId?: string) => void;
   addPinnedNote: (text: string, targetChatId?: string) => boolean;
   updatePinnedNote: (noteId: string, text: string, targetChatId?: string) => boolean;
   deletePinnedNote: (noteId: string, targetChatId?: string) => void;
   sendPinnedNotesToPass3: () => void;
+  setPass3NotesDraft: (chatId: string, draft: string) => void;
+  mergePass3NotesDraft: (chatId: string, notes: readonly string[]) => void;
+  runPass3Synthesis: (verifiedStudentNotes: string, targetChatId?: string) => Promise<boolean>;
 
   // In-flight & inference execution seams (shared across Pass 1, Pass 2, Pass 3)
   executeInference: <TResult>(
@@ -284,6 +291,7 @@ export function WorkspaceProvider({
   const [requestedPass3NotesTransfer, setRequestedPass3NotesTransfer] =
     useState<RequestedPass3NotesTransfer | null>(null);
   const [pass2AnswerDrafts, setPass2AnswerDrafts] = useState<Record<string, string>>({});
+  const [pass3NotesDrafts, setPass3NotesDrafts] = useState<Record<string, string>>({});
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -631,6 +639,8 @@ export function WorkspaceProvider({
       setChatErrors({});
       setChatNotices({});
       setPass2AnswerDrafts({});
+      setPass3NotesDrafts({});
+      setRequestedPass3NotesTransfer(null);
       setPendingDeleteChatId(null);
       setPendingPaperReplacement(null);
       setPendingSectionSwitch(null);
@@ -986,6 +996,26 @@ export function WorkspaceProvider({
         return rest;
       }
       return { ...prev, [chatId]: draft };
+    });
+  }, []);
+
+  const setPass3NotesDraft = useCallback((chatId: string, draft: string) => {
+    setPass3NotesDrafts((prev) => {
+      if ((prev[chatId] ?? '') === draft) return prev;
+      if (draft === '') {
+        const { [chatId]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [chatId]: draft };
+    });
+  }, []);
+
+  const mergePass3NotesDraft = useCallback((chatId: string, notes: readonly string[]) => {
+    setPass3NotesDrafts((prev) => {
+      const current = prev[chatId] ?? '';
+      const merged = mergePinnedNotesIntoDraft(current, notes);
+      if (merged === current) return prev;
+      return { ...prev, [chatId]: merged };
     });
   }, []);
 
@@ -1484,6 +1514,64 @@ export function WorkspaceProvider({
     });
   }, []);
 
+  const runPass3Synthesis = useCallback(
+    async (verifiedStudentNotes: string, targetChatId?: string): Promise<boolean> => {
+      const trimmedNotes = verifiedStudentNotes.trim();
+      if (!trimmedNotes) return false;
+
+      const originChatId = targetChatId ?? workspaceRef.current.activeChatId;
+      const targetNotebook = workspaceRef.current.chats.find((c) => c.id === originChatId);
+      if (!targetNotebook || !targetNotebook.paperId) {
+        return false;
+      }
+
+      const paperId = targetNotebook.paperId;
+      const optimisticUserMessage: UserPass3Message = {
+        id: createMessageId('u_p3'),
+        createdAt: new Date().toISOString(),
+        kind: 'user_pass3',
+        verifiedStudentNotes: trimmedNotes,
+      };
+
+      const outcome = await executeInference({
+        operation: 'pass3',
+        chatId: originChatId,
+        optimisticUserMessage,
+        execute: (transport, signal) =>
+          transport.runPass3Synthesize(
+            {
+              paper_id: paperId,
+              verified_student_notes: trimmedNotes,
+            },
+            { signal },
+          ),
+        onCommit: (nb, response, { nowIso, optimisticUserMessage: userTurn }) => {
+          const assistantMsg: AssistantPass3Message = {
+            id: createMessageId('a_p3'),
+            createdAt: nowIso,
+            kind: 'assistant_pass3',
+            verifiedStudentNotes: trimmedNotes,
+            output: response.output,
+            metrics: response.metrics,
+          };
+          const appended = userTurn ? [userTurn, assistantMsg] : [assistantMsg];
+          return {
+            ...nb,
+            updatedAt: nowIso,
+            messages: [...nb.messages, ...appended],
+          };
+        },
+      });
+
+      if (outcome.ok) {
+        setPass3NotesDraft(originChatId, '');
+      }
+
+      return outcome.ok;
+    },
+    [executeInference, setPass3NotesDraft],
+  );
+
   const cancelInFlight = useCallback(() => {
     const current = inFlightRef.current;
     if (!current) return;
@@ -1536,6 +1624,7 @@ export function WorkspaceProvider({
       requestedSectionQuery,
       requestedPass3NotesTransfer,
       pass2AnswerDrafts,
+      pass3NotesDrafts,
       getTransport,
       saveBaseUrl,
       testConnection,
@@ -1574,6 +1663,9 @@ export function WorkspaceProvider({
       updatePinnedNote,
       deletePinnedNote,
       sendPinnedNotesToPass3,
+      setPass3NotesDraft,
+      mergePass3NotesDraft,
+      runPass3Synthesis,
       executeInference,
       runPass1Triage,
       setInFlight,
@@ -1608,6 +1700,7 @@ export function WorkspaceProvider({
       requestedSectionQuery,
       requestedPass3NotesTransfer,
       pass2AnswerDrafts,
+      pass3NotesDrafts,
       getTransport,
       saveBaseUrl,
       testConnection,
@@ -1644,6 +1737,9 @@ export function WorkspaceProvider({
       updatePinnedNote,
       deletePinnedNote,
       sendPinnedNotesToPass3,
+      setPass3NotesDraft,
+      mergePass3NotesDraft,
+      runPass3Synthesis,
       executeInference,
       runPass1Triage,
       setInFlight,

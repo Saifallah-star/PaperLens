@@ -4,6 +4,7 @@ import { InferenceWaitingSkeleton } from './InferenceWaitingSkeleton';
 import { Pass1Card } from './Pass1Card';
 import { Pass2GradeCard } from './Pass2GradeCard';
 import { Pass2QuestionCard } from './Pass2QuestionCard';
+import { Pass3Card } from './Pass3Card';
 import { UserMessageBubble, type UserChatMessage } from './UserMessageBubble';
 
 function isUserMessage(msg: ChatMessage): msg is UserChatMessage {
@@ -90,21 +91,11 @@ export function ChatTimeline() {
           );
         }
 
-        // Clean fallback seam for Pass 3 (Ticket #6) assistant card
-        return (
-          <div
-            key={msg.id}
-            className="rounded-2xl border px-4 py-3 text-sm"
-            style={{
-              backgroundColor: 'var(--surface)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <span className="font-mono text-xs" style={{ color: 'var(--muted)' }}>
-              {msg.kind}
-            </span>
-          </div>
-        );
+        if (msg.kind === 'assistant_pass3') {
+          return <Pass3Card key={msg.id} message={msg} />;
+        }
+
+        return null;
       })}
 
       {optimisticUserTurn && <UserMessageBubble message={optimisticUserTurn} />}

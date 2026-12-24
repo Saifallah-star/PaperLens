@@ -107,7 +107,15 @@ describe('createDemoPaperLensClient', () => {
       paper_id: 'attention_is_all_you_need',
       verified_student_notes: '- Dividing dot products by sqrt(d_k) stabilizes softmax gradients.',
     });
-    expect(p3.output.research_nuggets.length).toBeGreaterThan(0);
+    expect(p3.output.research_nuggets.length).toBeGreaterThanOrEqual(2);
+    expect(p3.output.research_nuggets.some((n) => n.citation.verified)).toBe(true);
+    expect(
+      p3.output.research_nuggets.some(
+        (n) => !n.citation.verified && n.citation.page === null && n.citation.section === null,
+      ),
+    ).toBe(true);
+    expect(p3.output.open_questions.length).toBeGreaterThan(0);
+    expect(p3.output.linked_concepts.length).toBeGreaterThan(0);
     expect(p3.output.counter_perspectives.length).toBeGreaterThan(0);
   });
 
@@ -121,5 +129,16 @@ describe('createDemoPaperLensClient', () => {
 
     await expect(promise).rejects.toBeInstanceOf(PaperLensApiError);
     await expect(promise).rejects.toMatchObject({ code: 'ABORTED' });
+
+    const p3Controller = new AbortController();
+    const p3Promise = client.runPass3Synthesize(
+      {
+        paper_id: 'attention_is_all_you_need',
+        verified_student_notes: '- Test note',
+      },
+      { signal: p3Controller.signal },
+    );
+    p3Controller.abort();
+    await expect(p3Promise).rejects.toMatchObject({ code: 'ABORTED' });
   });
 });

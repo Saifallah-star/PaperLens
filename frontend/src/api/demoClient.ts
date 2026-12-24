@@ -526,6 +526,17 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
                   section: '3.2.1 Scaled Dot-Product Attention',
                 },
               },
+              {
+                takeaway:
+                  'Learned attention heads automatically specialize into syntactic dependency trackers across all downstream NLP benchmarks.',
+                verbatim_quote:
+                  'Every attention head cleanly learns universal parse trees without task supervision.',
+                citation: {
+                  verified: false,
+                  page: null,
+                  section: null,
+                },
+              },
             ],
             open_questions: [
               'How sensitive is training stability to learned temperature parameters compared to fixed 1/sqrt(d_k) scaling?',
