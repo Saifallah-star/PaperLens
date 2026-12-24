@@ -2,6 +2,8 @@ import { useWorkspaceStore } from '../store/useWorkspaceStore';
 import type { ChatMessage } from '../types/paperlens';
 import { InferenceWaitingSkeleton } from './InferenceWaitingSkeleton';
 import { Pass1Card } from './Pass1Card';
+import { Pass2GradeCard } from './Pass2GradeCard';
+import { Pass2QuestionCard } from './Pass2QuestionCard';
 import { UserMessageBubble, type UserChatMessage } from './UserMessageBubble';
 
 function isUserMessage(msg: ChatMessage): msg is UserChatMessage {
@@ -14,7 +16,14 @@ function isUserMessage(msg: ChatMessage): msg is UserChatMessage {
 }
 
 export function ChatTimeline() {
-  const { settings, activeNotebook, healthData, inFlight, cancelInFlight } = useWorkspaceStore();
+  const {
+    settings,
+    activeNotebook,
+    healthData,
+    inFlight,
+    cancelInFlight,
+    togglePinGradeMessage,
+  } = useWorkspaceStore();
 
   const isInferenceInActive =
     inFlight !== null &&
@@ -63,7 +72,25 @@ export function ChatTimeline() {
           return <Pass1Card key={msg.id} message={msg} />;
         }
 
-        // Clean fallback seam for Pass 2 (Ticket #3) and Pass 3 (Ticket #6) assistant cards
+        if (msg.kind === 'assistant_pass2_question') {
+          return <Pass2QuestionCard key={msg.id} message={msg} />;
+        }
+
+        if (msg.kind === 'assistant_pass2_grade') {
+          const isPinned = activeNotebook.pinnedNotes.some(
+            (note) => note.sourceMessageId === msg.id,
+          );
+          return (
+            <Pass2GradeCard
+              key={msg.id}
+              message={msg}
+              isPinned={isPinned}
+              onTogglePin={togglePinGradeMessage}
+            />
+          );
+        }
+
+        // Clean fallback seam for Pass 3 (Ticket #6) assistant card
         return (
           <div
             key={msg.id}

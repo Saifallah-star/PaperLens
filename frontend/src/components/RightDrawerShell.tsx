@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Compass, Info, X } from 'lucide-react';
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
 import { PaperPickerPanel } from './PaperPickerPanel';
+import { PinnedNotesSection } from './PinnedNotesSection';
 
 export interface RightDrawerShellProps {
   onSelectSection?: (sectionQuery: string) => void;
@@ -15,6 +16,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
     settingsModalOpen,
     pendingDeleteChatId,
     pendingPaperReplacement,
+    pendingSectionSwitch,
     setRightDrawerOpen,
     selectSectionForPass2,
   } = useWorkspaceStore();
@@ -22,7 +24,10 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
   const [manualSectionInput, setManualSectionInput] = useState('');
 
   const anyModalOpen =
-    settingsModalOpen || pendingDeleteChatId !== null || pendingPaperReplacement !== null;
+    settingsModalOpen ||
+    pendingDeleteChatId !== null ||
+    pendingPaperReplacement !== null ||
+    pendingSectionSwitch !== null;
 
   useEffect(() => {
     setManualSectionInput('');
@@ -209,6 +214,15 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps) {
             )}
           </section>
         )}
+
+        {/* Pinned Verified Notes (Pass 2 -> Pass 3 bridge) */}
+        <PinnedNotesSection
+          onAfterSendToPass3={() => {
+            if (!isDesktop) {
+              setRightDrawerOpen(false);
+            }
+          }}
+        />
 
         {/* Replace / Attach Paper controls */}
         <section aria-label="Attach or replace paper">

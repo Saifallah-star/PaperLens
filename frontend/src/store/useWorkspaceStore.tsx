@@ -16,18 +16,24 @@ import {
 } from '../api/paperlensClient';
 import type {
   AssistantPass1Message,
+  AssistantPass2GradeMessage,
+  AssistantPass2QuestionMessage,
   BackendConnectionStatus,
   CachedPaperMetadata,
   ChatMessage,
   ConnectionLogEntry,
+  Difficulty,
   HealthResponse,
   InFlightOperation,
   InFlightState,
   PaperLensTransport,
   PassNumber,
+  PinnedNote,
   SettingsStorageEnvelope,
   StudyNotebook,
   UserPass1Message,
+  UserPass2AnswerMessage,
+  UserPass2QuestionMessage,
   WorkspaceMode,
   WorkspaceStorageEnvelope,
 } from '../types/paperlens';
@@ -60,6 +66,17 @@ export interface PendingPaperReplacement {
 export interface RequestedSectionQuery {
   chatId: string;
   sectionQuery: string;
+  seq: number;
+}
+
+export interface PendingSectionSwitch {
+  chatId: string;
+  sectionQuery: string;
+}
+
+export interface RequestedPass3NotesTransfer {
+  chatId: string;
+  notes: string[];
   seq: number;
 }
 
@@ -111,7 +128,10 @@ export interface WorkspaceContextValue {
   settingsModalHint: string | null;
   pendingDeleteChatId: string | null;
   pendingPaperReplacement: PendingPaperReplacement | null;
+  pendingSectionSwitch: PendingSectionSwitch | null;
   requestedSectionQuery: RequestedSectionQuery | null;
+  requestedPass3NotesTransfer: RequestedPass3NotesTransfer | null;
+  pass2AnswerDrafts: Record<string, string>;
 
   // Transport seam for downstream tickets
   getTransport: () => PaperLensTransport | null;
@@ -149,8 +169,27 @@ export interface WorkspaceContextValue {
   selectIndexedPaper: (paperId: string, targetChatId?: string) => void;
   resolvePaperReplacement: (choice: 'new_notebook' | 'replace_current' | 'cancel') => void;
 
-  // Section Navigator -> Pass 2 seam for Ticket #3
+  // Section Navigator -> Pass 2 seam & draft guard
   selectSectionForPass2: (sectionQuery: string) => void;
+  confirmSectionSwitch: () => void;
+  cancelSectionSwitch: () => void;
+  setPass2AnswerDraft: (chatId: string, draft: string) => void;
+
+  // Pass 2 Socratic & Rubric Grading seams
+  askPass2Question: (
+    sectionQuery: string,
+    difficulty: Difficulty,
+    targetChatId?: string,
+  ) => Promise<boolean>;
+  submitPass2Answer: (studentAnswer: string, targetChatId?: string) => Promise<boolean>;
+  skipPendingQuestion: (targetChatId?: string) => void;
+
+  // Pinned Verified Notes CRUD & Pass 3 transfer seam
+  togglePinGradeMessage: (gradeMessageId: string, targetChatId?: string) => void;
+  addPinnedNote: (text: string, targetChatId?: string) => boolean;
+  updatePinnedNote: (noteId: string, text: string, targetChatId?: string) => boolean;
+  deletePinnedNote: (noteId: string, targetChatId?: string) => void;
+  sendPinnedNotesToPass3: () => void;
 
   // In-flight & inference execution seams (shared across Pass 1, Pass 2, Pass 3)
   executeInference: <TResult>(
@@ -238,8 +277,13 @@ export function WorkspaceProvider({
   const [pendingDeleteChatId, setPendingDeleteChatId] = useState<string | null>(null);
   const [pendingPaperReplacement, setPendingPaperReplacement] =
     useState<PendingPaperReplacement | null>(null);
+  const [pendingSectionSwitch, setPendingSectionSwitch] =
+    useState<PendingSectionSwitch | null>(null);
   const [requestedSectionQuery, setRequestedSectionQuery] =
     useState<RequestedSectionQuery | null>(null);
+  const [requestedPass3NotesTransfer, setRequestedPass3NotesTransfer] =
+    useState<RequestedPass3NotesTransfer | null>(null);
+  const [pass2AnswerDrafts, setPass2AnswerDrafts] = useState<Record<string, string>>({});
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -253,9 +297,13 @@ export function WorkspaceProvider({
   const isDesktopRef = useRef(isDesktop);
   isDesktopRef.current = isDesktop;
 
+  const pass2AnswerDraftsRef = useRef(pass2AnswerDrafts);
+  pass2AnswerDraftsRef.current = pass2AnswerDrafts;
+
   const healthSeqRef = useRef(0);
   const requestIdRef = useRef(0);
   const sectionSeqRef = useRef(0);
+  const pass3TransferSeqRef = useRef(0);
 
   const setInFlight = useCallback((next: InFlightState | null) => {
     inFlightRef.current = next;
@@ -582,8 +630,10 @@ export function WorkspaceProvider({
       persistWorkspace(nextMode, loaded.data);
       setChatErrors({});
       setChatNotices({});
+      setPass2AnswerDrafts({});
       setPendingDeleteChatId(null);
       setPendingPaperReplacement(null);
+      setPendingSectionSwitch(null);
 
       if (enabled) {
         void runHealthCheck(true, '');
@@ -928,6 +978,17 @@ export function WorkspaceProvider({
     [attachOrPromptPaper, setChatError],
   );
 
+  const setPass2AnswerDraft = useCallback((chatId: string, draft: string) => {
+    setPass2AnswerDrafts((prev) => {
+      if ((prev[chatId] ?? '') === draft) return prev;
+      if (draft === '') {
+        const { [chatId]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [chatId]: draft };
+    });
+  }, []);
+
   const resolvePaperReplacement = useCallback(
     (choice: 'new_notebook' | 'replace_current' | 'cancel') => {
       const pending = pendingPaperReplacement;
@@ -948,25 +1009,56 @@ export function WorkspaceProvider({
       updateNotebook(pending.chatId, (nb) =>
         applyPaperBinding(nb, pending.paper, { replaceInPlace: true, nowIso }),
       );
+      setPass2AnswerDraft(pending.chatId, '');
     },
-    [pendingPaperReplacement, updateNotebook],
+    [pendingPaperReplacement, setPass2AnswerDraft, updateNotebook],
   );
 
-  const selectSectionForPass2 = useCallback((sectionQuery: string) => {
-    const trimmed = sectionQuery.trim();
-    if (!trimmed) return;
-    const chatId = workspaceRef.current.activeChatId;
-    setWorkspace((prev) => ({
-      ...prev,
-      chats: prev.chats.map((chat) =>
-        chat.id === chatId ? { ...chat, currentPass: 2 } : chat,
-      ),
-    }));
-    setRequestedSectionQuery({
-      chatId,
-      sectionQuery: trimmed,
-      seq: ++sectionSeqRef.current,
-    });
+  const applySectionSelectionForPass2 = useCallback(
+    (chatId: string, sectionQuery: string) => {
+      setPass2AnswerDraft(chatId, '');
+      setWorkspace((prev) => ({
+        ...prev,
+        chats: prev.chats.map((chat) =>
+          chat.id === chatId ? { ...chat, currentPass: 2, pendingQuestion: null } : chat,
+        ),
+      }));
+      setRequestedSectionQuery({
+        chatId,
+        sectionQuery,
+        seq: ++sectionSeqRef.current,
+      });
+    },
+    [setPass2AnswerDraft],
+  );
+
+  const selectSectionForPass2 = useCallback(
+    (sectionQuery: string) => {
+      const trimmed = sectionQuery.trim();
+      if (!trimmed) return;
+      const chatId = workspaceRef.current.activeChatId;
+      const targetChat = workspaceRef.current.chats.find((c) => c.id === chatId);
+      const currentDraft = pass2AnswerDraftsRef.current[chatId] ?? '';
+
+      if (targetChat?.pendingQuestion !== null && currentDraft.trim().length > 0) {
+        setPendingSectionSwitch({ chatId, sectionQuery: trimmed });
+        return;
+      }
+
+      applySectionSelectionForPass2(chatId, trimmed);
+    },
+    [applySectionSelectionForPass2],
+  );
+
+  const confirmSectionSwitch = useCallback(() => {
+    const pending = pendingSectionSwitch;
+    setPendingSectionSwitch(null);
+    if (!pending) return;
+    applySectionSelectionForPass2(pending.chatId, pending.sectionQuery);
+  }, [applySectionSelectionForPass2, pendingSectionSwitch]);
+
+  const cancelSectionSwitch = useCallback(() => {
+    setPendingSectionSwitch(null);
   }, []);
 
   const executeInference = useCallback(
@@ -1093,6 +1185,305 @@ export function WorkspaceProvider({
     [executeInference],
   );
 
+  const askPass2Question = useCallback(
+    async (
+      sectionQuery: string,
+      difficulty: Difficulty,
+      targetChatId?: string,
+    ): Promise<boolean> => {
+      const trimmedQuery = sectionQuery.trim();
+      if (!trimmedQuery) return false;
+
+      const originChatId = targetChatId ?? workspaceRef.current.activeChatId;
+      const targetNotebook = workspaceRef.current.chats.find((c) => c.id === originChatId);
+      if (!targetNotebook || !targetNotebook.paperId) {
+        return false;
+      }
+
+      const paperId = targetNotebook.paperId;
+      const optimisticUserMessage: UserPass2QuestionMessage = {
+        id: createMessageId('u_p2q'),
+        createdAt: new Date().toISOString(),
+        kind: 'user_pass2_question',
+        sectionQuery: trimmedQuery,
+        difficulty,
+      };
+
+      const outcome = await executeInference({
+        operation: 'pass2_question',
+        chatId: originChatId,
+        optimisticUserMessage,
+        execute: (transport, signal) =>
+          transport.runPass2Question(
+            {
+              paper_id: paperId,
+              section_query: trimmedQuery,
+              difficulty,
+            },
+            { signal },
+          ),
+        onCommit: (nb, response, { nowIso, optimisticUserMessage: userTurn }) => {
+          const assistantId = createMessageId('a_p2q');
+          const assistantMsg: AssistantPass2QuestionMessage = {
+            id: assistantId,
+            createdAt: nowIso,
+            kind: 'assistant_pass2_question',
+            sectionQuery: trimmedQuery,
+            sectionMatched: response.section_matched,
+            pages: [...response.pages],
+            output: response.output,
+            metrics: response.metrics,
+          };
+          const appended = userTurn ? [userTurn, assistantMsg] : [assistantMsg];
+          return {
+            ...nb,
+            updatedAt: nowIso,
+            currentPass: 2,
+            pendingQuestion: {
+              question: response.output.question,
+              sectionQuery: trimmedQuery,
+              sectionMatched: response.section_matched,
+              pages: [...response.pages],
+              difficulty: response.output.difficulty_level,
+              messageId: assistantId,
+            },
+            messages: [...nb.messages, ...appended],
+          };
+        },
+      });
+
+      if (outcome.ok) {
+        setPass2AnswerDraft(originChatId, '');
+      }
+
+      return outcome.ok;
+    },
+    [executeInference, setPass2AnswerDraft],
+  );
+
+  const submitPass2Answer = useCallback(
+    async (studentAnswer: string, targetChatId?: string): Promise<boolean> => {
+      const trimmedAnswer = studentAnswer.trim();
+      if (!trimmedAnswer) return false;
+
+      const originChatId = targetChatId ?? workspaceRef.current.activeChatId;
+      const targetNotebook = workspaceRef.current.chats.find((c) => c.id === originChatId);
+      if (!targetNotebook || !targetNotebook.paperId || !targetNotebook.pendingQuestion) {
+        return false;
+      }
+
+      const paperId = targetNotebook.paperId;
+      const pending = targetNotebook.pendingQuestion;
+      const optimisticUserMessage: UserPass2AnswerMessage = {
+        id: createMessageId('u_p2a'),
+        createdAt: new Date().toISOString(),
+        kind: 'user_pass2_answer',
+        question: pending.question,
+        sectionQuery: pending.sectionQuery,
+        studentAnswer: trimmedAnswer,
+      };
+
+      const outcome = await executeInference({
+        operation: 'pass2_grade',
+        chatId: originChatId,
+        optimisticUserMessage,
+        execute: (transport, signal) =>
+          transport.runPass2Grade(
+            {
+              paper_id: paperId,
+              section_query: pending.sectionQuery,
+              question: pending.question,
+              student_answer: trimmedAnswer,
+            },
+            { signal },
+          ),
+        onCommit: (nb, response, { nowIso, optimisticUserMessage: userTurn }) => {
+          const assistantId = createMessageId('a_p2g');
+          const assistantMsg: AssistantPass2GradeMessage = {
+            id: assistantId,
+            createdAt: nowIso,
+            kind: 'assistant_pass2_grade',
+            question: pending.question,
+            sectionQuery: pending.sectionQuery,
+            sectionMatched: pending.sectionMatched,
+            studentAnswer: trimmedAnswer,
+            output: response.output,
+            metrics: response.metrics,
+          };
+
+          const shouldAutoPin =
+            settingsRef.current.autoPinAccurateAnswers &&
+            !response.output.is_distorted &&
+            response.output.accuracy_score >= 70 &&
+            !nb.pinnedNotes.some((n) => n.sourceMessageId === assistantId);
+
+          const nextPinnedNotes: PinnedNote[] = shouldAutoPin
+            ? [
+                ...nb.pinnedNotes,
+                {
+                  id: createMessageId('note'),
+                  text: trimmedAnswer,
+                  sourceMessageId: assistantId,
+                  section: pending.sectionMatched,
+                  isDistorted: false,
+                  createdAt: nowIso,
+                },
+              ]
+            : nb.pinnedNotes;
+
+          const appended = userTurn ? [userTurn, assistantMsg] : [assistantMsg];
+          return {
+            ...nb,
+            updatedAt: nowIso,
+            pendingQuestion: null,
+            pinnedNotes: nextPinnedNotes,
+            messages: [...nb.messages, ...appended],
+          };
+        },
+      });
+
+      if (outcome.ok) {
+        setPass2AnswerDraft(originChatId, '');
+      }
+
+      return outcome.ok;
+    },
+    [executeInference, setPass2AnswerDraft],
+  );
+
+  const skipPendingQuestion = useCallback(
+    (targetChatId?: string) => {
+      if (inFlightRef.current !== null) return;
+      const chatId = targetChatId ?? workspaceRef.current.activeChatId;
+      setPass2AnswerDraft(chatId, '');
+      updateNotebook(chatId, (nb) => ({
+        ...nb,
+        pendingQuestion: null,
+      }));
+    },
+    [setPass2AnswerDraft, updateNotebook],
+  );
+
+  const togglePinGradeMessage = useCallback(
+    (gradeMessageId: string, targetChatId?: string) => {
+      const chatId = targetChatId ?? workspaceRef.current.activeChatId;
+      const nowIso = new Date().toISOString();
+      updateNotebook(chatId, (nb) => {
+        const existingIndex = nb.pinnedNotes.findIndex(
+          (note) => note.sourceMessageId === gradeMessageId,
+        );
+        if (existingIndex >= 0) {
+          return {
+            ...nb,
+            updatedAt: nowIso,
+            pinnedNotes: nb.pinnedNotes.filter((note) => note.sourceMessageId !== gradeMessageId),
+          };
+        }
+
+        const gradeMsg = nb.messages.find(
+          (msg): msg is AssistantPass2GradeMessage =>
+            msg.kind === 'assistant_pass2_grade' && msg.id === gradeMessageId,
+        );
+        if (!gradeMsg) return nb;
+
+        const text = gradeMsg.studentAnswer.trim();
+        if (!text) return nb;
+
+        const newNote: PinnedNote = {
+          id: createMessageId('note'),
+          text,
+          sourceMessageId: gradeMsg.id,
+          section: gradeMsg.sectionMatched,
+          isDistorted: gradeMsg.output.is_distorted,
+          createdAt: nowIso,
+        };
+
+        return {
+          ...nb,
+          updatedAt: nowIso,
+          pinnedNotes: [...nb.pinnedNotes, newNote],
+        };
+      });
+    },
+    [updateNotebook],
+  );
+
+  const addPinnedNote = useCallback(
+    (text: string, targetChatId?: string): boolean => {
+      const trimmed = text.trim();
+      if (!trimmed) return false;
+      const chatId = targetChatId ?? workspaceRef.current.activeChatId;
+      const nowIso = new Date().toISOString();
+      const note: PinnedNote = {
+        id: createMessageId('note'),
+        text: trimmed,
+        createdAt: nowIso,
+      };
+      updateNotebook(chatId, (nb) => ({
+        ...nb,
+        updatedAt: nowIso,
+        pinnedNotes: [...nb.pinnedNotes, note],
+      }));
+      return true;
+    },
+    [updateNotebook],
+  );
+
+  const updatePinnedNote = useCallback(
+    (noteId: string, text: string, targetChatId?: string): boolean => {
+      const trimmed = text.trim();
+      if (!trimmed) return false;
+      const chatId = targetChatId ?? workspaceRef.current.activeChatId;
+      const nowIso = new Date().toISOString();
+      updateNotebook(chatId, (nb) => ({
+        ...nb,
+        updatedAt: nowIso,
+        pinnedNotes: nb.pinnedNotes.map((note) =>
+          note.id === noteId ? { ...note, text: trimmed } : note,
+        ),
+      }));
+      return true;
+    },
+    [updateNotebook],
+  );
+
+  const deletePinnedNote = useCallback(
+    (noteId: string, targetChatId?: string) => {
+      const chatId = targetChatId ?? workspaceRef.current.activeChatId;
+      const nowIso = new Date().toISOString();
+      updateNotebook(chatId, (nb) => ({
+        ...nb,
+        updatedAt: nowIso,
+        pinnedNotes: nb.pinnedNotes.filter((note) => note.id !== noteId),
+      }));
+    },
+    [updateNotebook],
+  );
+
+  const sendPinnedNotesToPass3 = useCallback(() => {
+    const chatId = workspaceRef.current.activeChatId;
+    const targetChat = workspaceRef.current.chats.find((c) => c.id === chatId);
+    if (!targetChat || !targetChat.paperId || targetChat.pinnedNotes.length === 0) {
+      return;
+    }
+
+    const notes = targetChat.pinnedNotes.map((n) => n.text.trim()).filter(Boolean);
+    if (notes.length === 0) return;
+
+    // Switch to Pass 3 WITHOUT clearing any active Pass 2 pendingQuestion
+    setWorkspace((prev) => ({
+      ...prev,
+      chats: prev.chats.map((chat) =>
+        chat.id === chatId ? { ...chat, currentPass: 3 } : chat,
+      ),
+    }));
+    setRequestedPass3NotesTransfer({
+      chatId,
+      notes,
+      seq: ++pass3TransferSeqRef.current,
+    });
+  }, []);
+
   const cancelInFlight = useCallback(() => {
     const current = inFlightRef.current;
     if (!current) return;
@@ -1141,7 +1532,10 @@ export function WorkspaceProvider({
       settingsModalHint,
       pendingDeleteChatId,
       pendingPaperReplacement,
+      pendingSectionSwitch,
       requestedSectionQuery,
+      requestedPass3NotesTransfer,
+      pass2AnswerDrafts,
       getTransport,
       saveBaseUrl,
       testConnection,
@@ -1169,6 +1563,17 @@ export function WorkspaceProvider({
       selectIndexedPaper,
       resolvePaperReplacement,
       selectSectionForPass2,
+      confirmSectionSwitch,
+      cancelSectionSwitch,
+      setPass2AnswerDraft,
+      askPass2Question,
+      submitPass2Answer,
+      skipPendingQuestion,
+      togglePinGradeMessage,
+      addPinnedNote,
+      updatePinnedNote,
+      deletePinnedNote,
+      sendPinnedNotesToPass3,
       executeInference,
       runPass1Triage,
       setInFlight,
@@ -1199,7 +1604,10 @@ export function WorkspaceProvider({
       settingsModalHint,
       pendingDeleteChatId,
       pendingPaperReplacement,
+      pendingSectionSwitch,
       requestedSectionQuery,
+      requestedPass3NotesTransfer,
+      pass2AnswerDrafts,
       getTransport,
       saveBaseUrl,
       testConnection,
@@ -1225,6 +1633,17 @@ export function WorkspaceProvider({
       selectIndexedPaper,
       resolvePaperReplacement,
       selectSectionForPass2,
+      confirmSectionSwitch,
+      cancelSectionSwitch,
+      setPass2AnswerDraft,
+      askPass2Question,
+      submitPass2Answer,
+      skipPendingQuestion,
+      togglePinGradeMessage,
+      addPinnedNote,
+      updatePinnedNote,
+      deletePinnedNote,
+      sendPinnedNotesToPass3,
       executeInference,
       runPass1Triage,
       setInFlight,

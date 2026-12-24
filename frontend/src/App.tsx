@@ -4,6 +4,7 @@ import { BackendSettingsModal } from './components/BackendSettingsModal';
 import { BottomComposer } from './components/BottomComposer';
 import { ChatTimeline } from './components/ChatTimeline';
 import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
+import { ConfirmDiscardDraftModal } from './components/ConfirmDiscardDraftModal';
 import { EmptyWorkspaceState } from './components/EmptyWorkspaceState';
 import { NoticeBanner } from './components/NoticeBanner';
 import { PaperReplacementModal } from './components/PaperReplacementModal';
@@ -129,6 +130,7 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
       <RightDrawerShell onSelectSection={onSelectSection} />
       <BackendSettingsModal />
       <ConfirmDeleteModal />
+      <ConfirmDiscardDraftModal />
       <PaperReplacementModal />
     </div>
   );

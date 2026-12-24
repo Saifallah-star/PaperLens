@@ -1,13 +1,26 @@
-import { useId, useRef } from 'react';
-import { Paperclip, Sparkles } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  CornerDownLeft,
+  HelpCircle,
+  Paperclip,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
-import type { PassNumber } from '../types/paperlens';
+import type { Difficulty, PassNumber } from '../types/paperlens';
 import { NoticeBanner } from './NoticeBanner';
 
 const PASS_TABS: ReadonlyArray<{ pass: PassNumber; shortLabel: string; fullLabel: string }> = [
   { pass: 1, shortLabel: 'Pass 1', fullLabel: 'Pass 1: Triage' },
   { pass: 2, shortLabel: 'Pass 2', fullLabel: 'Pass 2: Socratic' },
   { pass: 3, shortLabel: 'Pass 3', fullLabel: 'Pass 3: Synthesize' },
+];
+
+const DIFFICULTY_OPTIONS: ReadonlyArray<{ value: Difficulty; label: string }> = [
+  { value: 'easy', label: 'Easy' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'hard', label: 'Hard' },
 ];
 
 export function BottomComposer() {
@@ -18,16 +31,29 @@ export function BottomComposer() {
     chatErrors,
     chatNotices,
     requestedSectionQuery,
+    pass2AnswerDrafts,
     setActivePass,
     uploadPaperFiles,
     runPass1Triage,
+    askPass2Question,
+    submitPass2Answer,
+    skipPendingQuestion,
+    setPass2AnswerDraft,
     openSettingsModal,
     setChatError,
     setChatNotice,
   } = useWorkspaceStore();
 
   const fileInputId = useId();
+  const sectionListboxId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const sectionInputRef = useRef<HTMLInputElement | null>(null);
+  const comboContainerRef = useRef<HTMLDivElement | null>(null);
+  const lastConsumedSectionSeqRef = useRef<number>(0);
+
+  const [sectionDrafts, setSectionDrafts] = useState<Record<string, string>>({});
+  const [difficultyByChat, setDifficultyByChat] = useState<Record<string, Difficulty>>({});
+  const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
 
   const hasPaper = Boolean(activeNotebook.paperId);
   const isLocked = inFlight !== null;
@@ -35,11 +61,66 @@ export function BottomComposer() {
   const activeError = chatErrors[activeNotebook.id] ?? null;
   const activeNotice = chatNotices[activeNotebook.id] ?? null;
   const currentPass = activeNotebook.currentPass;
+  const pendingQuestion = activeNotebook.pendingQuestion;
 
-  const activeSectionHint =
-    requestedSectionQuery?.chatId === activeNotebook.id
-      ? requestedSectionQuery.sectionQuery
-      : null;
+  const sectionQuery = sectionDrafts[activeNotebook.id] ?? '';
+  const difficulty: Difficulty = difficultyByChat[activeNotebook.id] ?? 'medium';
+  const answerDraft = pass2AnswerDrafts[activeNotebook.id] ?? '';
+
+  // Consume Section Navigator -> Pass 2 prefill requests
+  useEffect(() => {
+    if (
+      !requestedSectionQuery ||
+      requestedSectionQuery.chatId !== activeNotebook.id ||
+      requestedSectionQuery.seq <= lastConsumedSectionSeqRef.current
+    ) {
+      return;
+    }
+
+    lastConsumedSectionSeqRef.current = requestedSectionQuery.seq;
+    setSectionDrafts((prev) => ({
+      ...prev,
+      [activeNotebook.id]: requestedSectionQuery.sectionQuery,
+    }));
+    setSectionMenuOpen(false);
+    requestAnimationFrame(() => {
+      sectionInputRef.current?.focus();
+    });
+  }, [requestedSectionQuery, activeNotebook.id]);
+
+  // Close section listbox on outside click or notebook change
+  useEffect(() => {
+    setSectionMenuOpen(false);
+  }, [activeNotebook.id, currentPass, pendingQuestion]);
+
+  useEffect(() => {
+    if (!sectionMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        comboContainerRef.current &&
+        event.target instanceof Node &&
+        !comboContainerRef.current.contains(event.target)
+      ) {
+        setSectionMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [sectionMenuOpen]);
+
+  function setSectionQueryForActive(next: string) {
+    setSectionDrafts((prev) => ({
+      ...prev,
+      [activeNotebook.id]: next,
+    }));
+  }
+
+  function setDifficultyForActive(next: Difficulty) {
+    setDifficultyByChat((prev) => ({
+      ...prev,
+      [activeNotebook.id]: next,
+    }));
+  }
 
   function handleAttachClick() {
     if (isLocked) return;
@@ -59,6 +140,26 @@ export function BottomComposer() {
     }
     event.target.value = '';
   }
+
+  function handleAskQuestionSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!hasPaper || isLocked || sectionQuery.trim().length === 0) return;
+    setSectionMenuOpen(false);
+    void askPass2Question(sectionQuery, difficulty);
+  }
+
+  function handleSubmitAnswer(event: React.FormEvent) {
+    event.preventDefault();
+    if (!hasPaper || !pendingQuestion || isLocked || answerDraft.trim().length === 0) return;
+    void submitPass2Answer(answerDraft);
+  }
+
+  const cachedSections = activeNotebook.sections;
+  const trimmedSectionNeedle = sectionQuery.trim().toLowerCase();
+  const matchingSections = trimmedSectionNeedle
+    ? cachedSections.filter((sec) => sec.toLowerCase().includes(trimmedSectionNeedle))
+    : cachedSections;
+  const visibleSectionOptions = matchingSections.length > 0 ? matchingSections : cachedSections;
 
   return (
     <div className="relative shrink-0">
@@ -127,7 +228,11 @@ export function BottomComposer() {
                 color: 'var(--text)',
               }}
             >
-              <Paperclip className="h-3.5 w-3.5" style={{ color: 'var(--forest)' }} aria-hidden="true" />
+              <Paperclip
+                className="h-3.5 w-3.5"
+                style={{ color: 'var(--forest)' }}
+                aria-hidden="true"
+              />
               <span>+ PDF</span>
             </button>
 
@@ -198,26 +303,236 @@ export function BottomComposer() {
               </div>
             )}
 
-            {currentPass === 2 && (
+            {currentPass === 2 && !hasPaper && (
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-                  {hasPaper ? (
-                    activeSectionHint ? (
-                      <>
-                        Selected section:{' '}
-                        <span className="font-mono font-medium" style={{ color: 'var(--text)' }}>
-                          {activeSectionHint}
-                        </span>{' '}
-                        — Pass 2 Socratic questioning &amp; rubric grading coming in the next step.
-                      </>
-                    ) : (
-                      'Pass 2: Socratic Deep Read — pick a section in Sources & Notes or run Pass 1 triage first.'
-                    )
-                  ) : (
-                    'Attach or select a research paper PDF above to start Pass 2 Socratic reading.'
-                  )}
+                  Attach or select a research paper PDF above to start Pass 2 Socratic reading.
                 </p>
               </div>
+            )}
+
+            {currentPass === 2 && hasPaper && pendingQuestion === null && (
+              <form onSubmit={handleAskQuestionSubmit} className="space-y-2.5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  {/* Combo input + cached sections dropdown */}
+                  <div ref={comboContainerRef} className="relative min-w-0 flex-1">
+                    <div className="flex items-center">
+                      <input
+                        ref={sectionInputRef}
+                        type="text"
+                        role="combobox"
+                        aria-label="Section query"
+                        aria-autocomplete="list"
+                        aria-expanded={sectionMenuOpen && cachedSections.length > 0}
+                        aria-controls={cachedSections.length > 0 ? sectionListboxId : undefined}
+                        value={sectionQuery}
+                        disabled={isLocked}
+                        onChange={(event) => {
+                          setSectionQueryForActive(event.target.value);
+                          if (cachedSections.length > 0) {
+                            setSectionMenuOpen(true);
+                          }
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape' && sectionMenuOpen) {
+                            event.preventDefault();
+                            setSectionMenuOpen(false);
+                          }
+                        }}
+                        placeholder={
+                          cachedSections.length > 0
+                            ? 'Select or type a section (e.g. 3.2.1, Introduction)'
+                            : 'Type a section keyword or number (e.g. 3.2.1, Introduction)'
+                        }
+                        className={`min-w-0 flex-1 rounded-xl border py-2 pl-3 font-mono text-xs transition-colors disabled:opacity-55 ${
+                          cachedSections.length > 0 ? 'pr-9' : 'pr-3'
+                        }`}
+                        style={{
+                          backgroundColor: 'var(--bg)',
+                          borderColor: 'var(--border)',
+                          color: 'var(--text)',
+                        }}
+                      />
+
+                      {cachedSections.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={isLocked}
+                          aria-label="Browse cached sections"
+                          aria-expanded={sectionMenuOpen}
+                          aria-controls={sectionListboxId}
+                          onClick={() => setSectionMenuOpen((open) => !open)}
+                          className="absolute right-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-black/5 disabled:opacity-45"
+                          style={{ color: 'var(--muted)' }}
+                        >
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform ${
+                              sectionMenuOpen ? 'rotate-180' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      )}
+                    </div>
+
+                    {sectionMenuOpen && cachedSections.length > 0 && (
+                      <ul
+                        id={sectionListboxId}
+                        role="listbox"
+                        aria-label="Cached paper sections"
+                        className="paperlens-floating-shadow absolute right-0 bottom-full left-0 z-30 mb-1.5 max-h-48 list-none overflow-y-auto rounded-xl border p-1"
+                        style={{
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--border)',
+                        }}
+                      >
+                        {visibleSectionOptions.map((sec) => {
+                          const isSelected = sec === sectionQuery;
+                          return (
+                            <li key={sec} className="m-0">
+                              <button
+                                type="button"
+                                role="option"
+                                aria-selected={isSelected}
+                                onClick={() => {
+                                  setSectionQueryForActive(sec);
+                                  setSectionMenuOpen(false);
+                                  sectionInputRef.current?.focus();
+                                }}
+                                className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left font-mono text-xs transition-colors hover:bg-black/[0.04]"
+                                style={{
+                                  backgroundColor: isSelected ? 'var(--forest-tint)' : 'transparent',
+                                  color: isSelected ? 'var(--forest-dark)' : 'var(--text)',
+                                }}
+                              >
+                                <span className="truncate">{sec}</span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* Difficulty segmented selector */}
+                  <div
+                    role="group"
+                    aria-label="Question difficulty"
+                    className="inline-flex shrink-0 items-center gap-0.5 self-start rounded-full border p-0.5 sm:self-auto"
+                    style={{
+                      backgroundColor: 'var(--sidebar-bg)',
+                      borderColor: 'var(--border)',
+                    }}
+                  >
+                    {DIFFICULTY_OPTIONS.map((opt) => {
+                      const active = difficulty === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={isLocked}
+                          aria-pressed={active}
+                          onClick={() => setDifficultyForActive(opt.value)}
+                          className="rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                          style={
+                            active
+                              ? {
+                                  backgroundColor: 'var(--surface)',
+                                  color: 'var(--text)',
+                                  boxShadow: '0 1px 2px rgba(46, 34, 25, 0.08)',
+                                }
+                              : {
+                                  backgroundColor: 'transparent',
+                                  color: 'var(--muted)',
+                                }
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Ask Question button */}
+                  <button
+                    type="submit"
+                    disabled={isLocked || sectionQuery.trim().length === 0}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-45"
+                    style={{ backgroundColor: 'var(--forest)' }}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ask Question
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {currentPass === 2 && hasPaper && pendingQuestion !== null && (
+              <form onSubmit={handleSubmitAnswer} className="space-y-2.5">
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs"
+                  style={{
+                    backgroundColor: 'var(--sidebar-bg)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--muted)',
+                  }}
+                >
+                  <span className="min-w-0 truncate">
+                    Answering question on{' '}
+                    <span className="font-mono font-semibold" style={{ color: 'var(--text)' }}>
+                      {pendingQuestion.sectionMatched}
+                    </span>
+                  </span>
+                  <span
+                    className="shrink-0 font-mono text-[11px] uppercase"
+                    style={{ color: 'var(--oak)' }}
+                  >
+                    {pendingQuestion.difficulty}
+                  </span>
+                </div>
+
+                <textarea
+                  rows={3}
+                  aria-label="Your answer"
+                  disabled={isLocked}
+                  value={answerDraft}
+                  onChange={(event) => setPass2AnswerDraft(activeNotebook.id, event.target.value)}
+                  placeholder="Explain in your own words without checking the summary..."
+                  className="w-full resize-y rounded-xl border px-3 py-2 text-sm leading-relaxed transition-colors disabled:opacity-55"
+                  style={{
+                    backgroundColor: 'var(--bg)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text)',
+                  }}
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={() => skipPendingQuestion()}
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-black/[0.02] disabled:opacity-45"
+                    style={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--border)',
+                      color: 'var(--muted)',
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Skip / New question
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={isLocked || answerDraft.trim().length === 0}
+                    className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-45"
+                    style={{ backgroundColor: 'var(--forest)' }}
+                  >
+                    <CornerDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    Submit Answer
+                  </button>
+                </div>
+              </form>
             )}
 
             {currentPass === 3 && (
