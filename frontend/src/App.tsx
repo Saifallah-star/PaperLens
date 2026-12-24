@@ -10,6 +10,12 @@ import { NoticeBanner } from './components/NoticeBanner';
 import { PaperReplacementModal } from './components/PaperReplacementModal';
 import { RightDrawerShell } from './components/RightDrawerShell';
 import { Sidebar } from './components/Sidebar';
+import {
+  StudyPreferencesModal,
+  loadStudyPreferences,
+  saveStudyPreferences,
+  type StudyPreferences,
+} from './components/StudyPreferencesModal';
 import { TopHeaderBar } from './components/TopHeaderBar';
 import {
   WorkspaceProvider,
@@ -79,6 +85,8 @@ function UploadInFlightBanner({
 }
 
 function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
+  const [studyPrefsOpen, setStudyPrefsOpen] = useState(false);
+  const [studyPrefs, setStudyPrefs] = useState<StudyPreferences>(() => loadStudyPreferences());
   const {
     settings,
     healthStatus,
@@ -180,6 +188,16 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
 
       <RightDrawerShell onSelectSection={onSelectSection} />
       <BackendSettingsModal />
+      <StudyPreferencesModal
+        open={studyPrefsOpen}
+        onClose={() => setStudyPrefsOpen(false)}
+        preferences={studyPrefs}
+        onSave={(next) => {
+          setStudyPrefs(next);
+          saveStudyPreferences(next);
+        }}
+        onOpenBackendSettings={() => openSettingsModal()}
+      />
       <ConfirmDeleteModal />
       <ConfirmDiscardDraftModal />
       <PaperReplacementModal />

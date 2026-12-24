@@ -8,7 +8,8 @@ import { Wordmark } from './Wordmark';
 export function TopHeaderBar() {
   const { isDesktop, sidebarOpen, setSidebarOpen, setMobileSidebarOpen, setRightDrawerOpen } =
     useUiShell();
-  const { activeNotebook, rightDrawerOpen, renameNotebook } = useWorkspaceNotebooks();
+  const { activeNotebook, rightDrawerOpen, renameNotebook, setActivePass, inFlight } =
+    useWorkspaceNotebooks();
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(activeNotebook.title);
@@ -163,6 +164,44 @@ export function TopHeaderBar() {
         )}
       </div>
 
+      {/* Center 3-stage segmented navigation matching Subframe redesign */}
+      {activeNotebook.paperId && (
+        <nav
+          aria-label="Study stage"
+          className="hidden items-center gap-0.5 rounded-full border p-0.5 md:inline-flex"
+          style={{
+            backgroundColor: 'var(--sidebar-bg)',
+            borderColor: 'var(--border)',
+          }}
+        >
+          {(
+            [
+              { pass: 1, label: 'Overview' },
+              { pass: 2, label: 'Guided Q&A' },
+              { pass: 3, label: 'Study Notes' },
+            ] as const
+          ).map((tab) => {
+            const active = activeNotebook.currentPass === tab.pass;
+            return (
+              <button
+                key={tab.pass}
+                type="button"
+                disabled={inFlight !== null}
+                onClick={() => setActivePass(tab.pass)}
+                aria-pressed={active}
+                className="rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50"
+                style={{
+                  backgroundColor: active ? 'var(--forest-tint)' : 'transparent',
+                  color: active ? 'var(--forest-dark)' : 'var(--muted)',
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
       <div className="flex shrink-0 items-center gap-2">
         <ExportDropdown notebook={activeNotebook} />
         <button
@@ -170,15 +209,17 @@ export function TopHeaderBar() {
           onClick={() => setRightDrawerOpen(!rightDrawerOpen)}
           aria-expanded={rightDrawerOpen}
           aria-label="Toggle Sources and Study Notes drawer"
-          className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-white"
+          className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
           style={{
-            backgroundColor: rightDrawerOpen ? 'var(--forest-tint)' : 'var(--surface)',
+            backgroundColor: rightDrawerOpen ? 'var(--forest)' : 'var(--surface)',
             borderColor: rightDrawerOpen ? 'var(--forest)' : 'var(--border)',
-            color: rightDrawerOpen ? 'var(--forest-dark)' : 'var(--text)',
+            color: rightDrawerOpen ? '#FFFFFF' : 'var(--text)',
           }}
         >
           <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Sources &amp; Notes</span>
+          <span className="hidden sm:inline">
+            {rightDrawerOpen ? 'Sources open' : 'Sources & Notes'}
+          </span>
         </button>
       </div>
     </header>

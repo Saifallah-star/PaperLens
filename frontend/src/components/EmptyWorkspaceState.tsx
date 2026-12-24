@@ -5,20 +5,22 @@ import {
   useWorkspaceNotebooks,
 } from '../store/useWorkspaceStore';
 import { PaperPickerPanel } from './PaperPickerPanel';
-import { Wordmark } from './Wordmark';
 
 const THREE_PASS_STEPS = [
   {
-    pass: 'Pass 1 · Triage',
-    detail: 'Extract prerequisites, verbatim-cited claims, assumptions, and a Five Cs draft.',
+    stage: 'Stage 1',
+    pass: 'Overview',
+    detail: 'Background concepts, main claims paired with exact quotes, and a concise Five Cs snapshot.',
   },
   {
-    pass: 'Pass 2 · Socratic',
-    detail: 'Answer targeted section questions in your own words with strict rubric grading.',
+    stage: 'Stage 2',
+    pass: 'Guided Q&A',
+    detail: 'Section-by-section questions with hints, clear feedback, and original paper evidence.',
   },
   {
-    pass: 'Pass 3 · Synthesize',
-    detail: 'Turn verified notes into research nuggets, linked concepts, and counter-perspectives.',
+    stage: 'Stage 3',
+    pass: 'Study Notes',
+    detail: 'Verified takeaways, open questions to investigate next, and opposing viewpoints.',
   },
 ] as const;
 
@@ -33,10 +35,16 @@ export function EmptyWorkspaceState() {
 
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6">
-      <div className="mb-6 text-center">
-        <Wordmark className="text-3xl" />
-        <p className="mt-2.5 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-          Source-grounded Three-Pass AI reading workspace for research papers.
+      <div className="mb-7 max-w-lg text-center">
+        <h2
+          className="m-0 text-2xl font-bold tracking-tight sm:text-[28px]"
+          style={{ color: 'var(--text)' }}
+        >
+          Read deeply before you summarize
+        </h2>
+        <p className="mt-2.5 mb-0 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
+          Upload any research paper to work through three focused stages: map the big picture,
+          test your understanding, and keep source-backed study notes.
         </p>
       </div>
 
@@ -150,24 +158,20 @@ export function EmptyWorkspaceState() {
         )}
       </section>
 
-      {/* Brief Three-Pass caption */}
-      <div className="mt-6 grid w-full grid-cols-1 gap-3 sm:grid-cols-3">
+      {/* Brief Three-Stage caption matching Subframe redesign */}
+      <div
+        className="mt-7 grid w-full grid-cols-1 gap-5 border-t pt-5 sm:grid-cols-3"
+        style={{ borderColor: 'var(--border)' }}
+      >
         {THREE_PASS_STEPS.map((step) => (
-          <div
-            key={step.pass}
-            className="rounded-xl border px-3.5 py-3"
-            style={{
-              backgroundColor: 'var(--sidebar-bg)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            <p
-              className="m-0 text-[11px] font-semibold"
-              style={{ color: 'var(--forest)' }}
-            >
+          <div key={step.stage} className="space-y-1">
+            <p className="m-0 text-[11px] font-medium" style={{ color: 'var(--muted)' }}>
+              {step.stage}
+            </p>
+            <p className="m-0 text-sm font-semibold" style={{ color: 'var(--text)' }}>
               {step.pass}
             </p>
-            <p className="mt-1 mb-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+            <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
               {step.detail}
             </p>
           </div>

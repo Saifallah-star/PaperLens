@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MoreHorizontal,
   PanelLeftClose,
+  PanelLeftOpen,
   Pencil,
   Plus,
   Search,
+  Settings,
   SlidersHorizontal,
   Trash2,
   X,
@@ -477,10 +479,71 @@ export function Sidebar() {
       <aside
         aria-label="Workspace sidebar"
         className={`shrink-0 transition-all duration-200 ${
-          sidebarOpen ? 'w-[268px]' : 'w-0 overflow-hidden'
+          sidebarOpen ? 'w-[268px]' : 'w-[52px]'
         }`}
       >
-        {sidebarOpen && sidebarContent}
+        {sidebarOpen ? (
+          sidebarContent
+        ) : (
+          <div
+            className="flex h-full w-[52px] flex-col items-center justify-between border-r py-3"
+            style={{
+              backgroundColor: 'var(--sidebar-bg)',
+              borderColor: 'var(--border)',
+            }}
+          >
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Expand sidebar"
+                title="Expand sidebar"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+                style={{ color: 'var(--forest)' }}
+              >
+                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  createNotebook();
+                }}
+                aria-label="New study chat"
+                title="New study chat"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-white"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--forest)',
+                }}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Search study notebooks"
+                title="Search study notebooks"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+                style={{ color: 'var(--muted)' }}
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openSettingsModal()}
+                aria-label="Open Backend Settings"
+                title="Backend Settings"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+                style={{ color: 'var(--muted)' }}
+              >
+                <Settings className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
       </aside>
     );
   }
