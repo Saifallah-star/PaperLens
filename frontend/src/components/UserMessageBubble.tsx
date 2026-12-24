@@ -1,4 +1,5 @@
 import type {
+  UserAgentMessage,
   UserPass1Message,
   UserPass2AnswerMessage,
   UserPass2QuestionMessage,
@@ -9,7 +10,8 @@ export type UserChatMessage =
   | UserPass1Message
   | UserPass2QuestionMessage
   | UserPass2AnswerMessage
-  | UserPass3Message;
+  | UserPass3Message
+  | UserAgentMessage;
 
 export interface UserMessageBubbleProps {
   message: UserChatMessage;
@@ -64,6 +66,10 @@ export function UserMessageBubble({ message }: UserMessageBubbleProps) {
             </p>
             <p className="m-0 whitespace-pre-wrap">{message.verifiedStudentNotes}</p>
           </div>
+        )}
+
+        {message.kind === 'user_agent' && (
+          <p className="m-0 whitespace-pre-wrap">{message.text}</p>
         )}
       </div>
     </div>

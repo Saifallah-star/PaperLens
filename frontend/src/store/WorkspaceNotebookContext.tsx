@@ -11,6 +11,9 @@ import {
 } from 'react';
 import { PaperLensApiError } from '../api/paperlensClient';
 import type {
+  AgentSessionStatePayload,
+  AgentStage,
+  AssistantAgentMessage,
   AssistantPass1Message,
   AssistantPass2GradeMessage,
   AssistantPass2QuestionMessage,
@@ -21,9 +24,14 @@ import type {
   InFlightOperation,
   InFlightState,
   PaperLensTransport,
+  Pass1Response,
+  Pass2GradeResponse,
+  Pass2QuestionResponse,
+  Pass3Response,
   PassNumber,
   PinnedNote,
   StudyNotebook,
+  UserAgentMessage,
   UserPass1Message,
   UserPass2AnswerMessage,
   UserPass2QuestionMessage,
@@ -117,6 +125,7 @@ export interface WorkspaceNotebookContextValue {
   deletePinnedNote: (noteId: string, targetChatId?: string) => void;
   sendPinnedNotesToPass3: () => void;
   runPass3Synthesis: (verifiedStudentNotes: string, targetChatId?: string) => Promise<boolean>;
+  sendAgentMessage: (message: string, targetChatId?: string) => Promise<boolean>;
   executeInference: <TResult>(
     options: ExecuteInferenceOptions<TResult>,
   ) => Promise<ExecuteInferenceResult<TResult>>;
@@ -1074,6 +1083,288 @@ export function WorkspaceNotebookProvider({
     [executeInference, setPass3NotesDraft],
   );
 
+  const sendAgentMessage = useCallback(
+    async (rawMessage: string, targetChatId?: string): Promise<boolean> => {
+      const trimmed = rawMessage.trim();
+      if (!trimmed) return false;
+      if (inFlightRef.current !== null) return false;
+
+      const ws = workspaceRef.current;
+      const originChatId = targetChatId ?? ws.activeChatId;
+      const notebook = ws.chats.find((c) => c.id === originChatId);
+      if (!notebook || !notebook.paperId) return false;
+
+      if (!settingsRef.current.demoMode && !settingsRef.current.baseUrl) {
+        setChatError(
+          originChatId,
+          'Configure a backend URL in Backend Settings or enable Demo Mode first.',
+        );
+        openSettingsModal();
+        return false;
+      }
+
+      const currentRequestId = ++requestIdRef.current;
+      const abortController = new AbortController();
+      const nowIso = new Date().toISOString();
+
+      const userMsg: UserAgentMessage = {
+        id: createId('u_ag'),
+        createdAt: nowIso,
+        kind: 'user_agent',
+        text: trimmed,
+      };
+      const assistantMsgId = createId('a_ag');
+      const assistantMsg: AssistantAgentMessage = {
+        id: assistantMsgId,
+        createdAt: nowIso,
+        kind: 'assistant_agent',
+        isStreaming: true,
+        introText: '',
+        proseText: '',
+        nextStepText: '',
+        suggestionChips: [],
+      };
+
+      const derivedStage: AgentStage =
+        notebook.pendingQuestion !== null
+          ? 'awaiting_answer'
+          : notebook.stage ??
+            (notebook.messages.some((m) => m.kind === 'assistant_pass1') ? 'triaged' : 'no_paper');
+
+      const sessionState: AgentSessionStatePayload = {
+        stage: derivedStage,
+        covered_sections: notebook.coveredSections ?? [],
+        pending_question: notebook.pendingQuestion
+          ? {
+              question: notebook.pendingQuestion.question,
+              section_query: notebook.pendingQuestion.sectionQuery,
+              difficulty: notebook.pendingQuestion.difficulty,
+            }
+          : null,
+        verified_notes: notebook.pinnedNotes.map((n) => n.text),
+      };
+
+      setChatError(originChatId, null);
+      setChatNotice(originChatId, null);
+      setInFlight({
+        requestId: currentRequestId,
+        chatId: originChatId,
+        operation: 'agent_stream',
+        startedAt: Date.now(),
+        abortController,
+      });
+
+      updateNotebook(originChatId, (nb) => ({
+        ...nb,
+        updatedAt: nowIso,
+        messages: [...nb.messages, userMsg, assistantMsg],
+      }));
+
+      const patchAssistant = (updater: (msg: AssistantAgentMessage) => AssistantAgentMessage) => {
+        if (inFlightRef.current?.requestId !== currentRequestId) return;
+        updateNotebook(originChatId, (nb) => ({
+          ...nb,
+          messages: nb.messages.map((m) =>
+            m.id === assistantMsgId && m.kind === 'assistant_agent' ? updater(m) : m,
+          ),
+        }));
+      };
+
+      const transport = getTransport();
+      if (!transport) {
+        setInFlight(null);
+        setChatError(
+          originChatId,
+          'Configure a backend URL in Backend Settings or enable Demo Mode first.',
+        );
+        openSettingsModal();
+        return false;
+      }
+      const isStillCurrent = () => inFlightRef.current?.requestId === currentRequestId;
+      try {
+        await transport.streamAgentMessage(
+          {
+            paper_id: notebook.paperId,
+            message: trimmed,
+            preferred_section: null,
+            preferred_difficulty: null,
+            session_state: sessionState,
+          },
+          {
+            onMeta(ev) {
+              patchAssistant((m) => ({
+                ...m,
+                intent: ev.intent,
+                passType: ev.pass_type,
+                isHint: ev.is_hint,
+              }));
+            },
+            onStatus(ev) {
+              patchAssistant((m) => ({ ...m, statusLabel: ev.label }));
+            },
+            onToken(ev) {
+              patchAssistant((m) => {
+                if (ev.target === 'intro') {
+                  return { ...m, introText: (m.introText ?? '') + ev.delta };
+                }
+                if (ev.target === 'next_step') {
+                  return { ...m, nextStepText: (m.nextStepText ?? '') + ev.delta };
+                }
+                return { ...m, proseText: (m.proseText ?? '') + ev.delta };
+              });
+            },
+            onCard(ev) {
+              if (!isStillCurrent()) return;
+              updateNotebook(originChatId, (nb) => {
+                const messages = nb.messages.map((m) =>
+                  m.id === assistantMsgId && m.kind === 'assistant_agent'
+                    ? {
+                        ...m,
+                        statusLabel: undefined,
+                        cardType: ev.cardType,
+                        cardPayload: ev.payload,
+                      }
+                    : m,
+                );
+                let pendingQuestion = nb.pendingQuestion;
+                let pinnedNotes = nb.pinnedNotes;
+                let currentPass = nb.currentPass;
+                if (ev.cardType === 'pass1') {
+                  currentPass = 1;
+                  pendingQuestion = null;
+                } else if (ev.cardType === 'pass2_question') {
+                  const p = ev.payload as Pass2QuestionResponse;
+                  currentPass = 2;
+                  pendingQuestion = {
+                    question: p.output.question,
+                    sectionQuery: p.section_matched,
+                    sectionMatched: p.section_matched,
+                    pages: p.pages,
+                    difficulty: p.output.difficulty_level,
+                    messageId: assistantMsgId,
+                  };
+                } else if (ev.cardType === 'pass2_grade') {
+                  const p = ev.payload as Pass2GradeResponse;
+                  currentPass = 2;
+                  pendingQuestion = null;
+                  if (
+                    settingsRef.current.autoPinAccurateAnswers &&
+                    !p.output.is_distorted &&
+                    p.output.accuracy_score >= 70 &&
+                    !pinnedNotes.some((n) => n.text === trimmed)
+                  ) {
+                    pinnedNotes = [
+                      ...pinnedNotes,
+                      {
+                        id: createId('pin'),
+                        text: trimmed,
+                        sourceMessageId: assistantMsgId,
+                        section: nb.pendingQuestion?.sectionMatched,
+                        isDistorted: false,
+                        createdAt: new Date().toISOString(),
+                      },
+                    ];
+                  }
+                } else if (ev.cardType === 'pass3') {
+                  currentPass = 3;
+                }
+                void (ev.payload as Pass1Response | Pass3Response);
+                return {
+                  ...nb,
+                  currentPass,
+                  pendingQuestion,
+                  pinnedNotes,
+                  messages,
+                  updatedAt: new Date().toISOString(),
+                };
+              });
+            },
+            onSuggestions(ev) {
+              patchAssistant((m) => ({ ...m, suggestionChips: ev.chips }));
+            },
+            onError(ev) {
+              if (!isStillCurrent()) return;
+              patchAssistant((m) => ({
+                ...m,
+                statusLabel: undefined,
+                errorDetail: ev.detail,
+                errorCode: ev.code,
+              }));
+              setChatError(originChatId, ev.detail);
+            },
+            onDone(ev) {
+              if (!isStillCurrent()) return;
+              updateNotebook(originChatId, (nb) => ({
+                ...nb,
+                stage: ev.session_state.stage,
+                coveredSections: ev.session_state.covered_sections,
+                messages: nb.messages.map((m) =>
+                  m.id === assistantMsgId && m.kind === 'assistant_agent'
+                    ? { ...m, isStreaming: false, statusLabel: undefined }
+                    : m,
+                ),
+              }));
+            },
+          },
+          abortController.signal,
+        );
+
+        // Ensure streaming flag clears if stream ended without an explicit done frame
+        if (isStillCurrent()) {
+          updateNotebook(originChatId, (nb) => ({
+            ...nb,
+            messages: nb.messages.map((m) =>
+              m.id === assistantMsgId && m.kind === 'assistant_agent'
+                ? { ...m, isStreaming: false, statusLabel: undefined }
+                : m,
+            ),
+          }));
+        }
+        return true;
+      } catch (err) {
+        if (abortController.signal.aborted) {
+          updateNotebook(originChatId, (nb) => ({
+            ...nb,
+            messages: nb.messages.map((m) =>
+              m.id === assistantMsgId && m.kind === 'assistant_agent'
+                ? { ...m, isStreaming: false, statusLabel: undefined }
+                : m,
+            ),
+          }));
+          return false;
+        }
+        const message =
+          err instanceof PaperLensApiError
+            ? err.message
+            : 'Unable to stream response from PaperLens backend.';
+        updateNotebook(originChatId, (nb) => ({
+          ...nb,
+          messages: nb.messages.map((m) =>
+            m.id === assistantMsgId && m.kind === 'assistant_agent'
+              ? { ...m, isStreaming: false, statusLabel: undefined, errorDetail: message }
+              : m,
+          ),
+        }));
+        setChatError(originChatId, message);
+        return false;
+      } finally {
+        if (isStillCurrent()) {
+          setInFlight(null);
+        }
+      }
+    },
+    [
+      getTransport,
+      inFlightRef,
+      openSettingsModal,
+      setChatError,
+      setChatNotice,
+      setInFlight,
+      settingsRef,
+      updateNotebook,
+    ],
+  );
+
   const cancelInFlight = useCallback(() => {
     const current = inFlightRef.current;
     if (!current) return;
@@ -1132,6 +1423,7 @@ export function WorkspaceNotebookProvider({
       deletePinnedNote,
       sendPinnedNotesToPass3,
       runPass3Synthesis,
+      sendAgentMessage,
       executeInference,
       runPass1Triage,
       setInFlight,
@@ -1170,6 +1462,7 @@ export function WorkspaceNotebookProvider({
       deletePinnedNote,
       sendPinnedNotesToPass3,
       runPass3Synthesis,
+      sendAgentMessage,
       executeInference,
       runPass1Triage,
       setInFlight,

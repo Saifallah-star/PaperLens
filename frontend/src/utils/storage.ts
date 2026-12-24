@@ -251,6 +251,14 @@ function isValidChatMessage(value: unknown): value is ChatMessage {
         isValidPass3Output(value.output) &&
         isValidInferenceMetrics(value.metrics)
       );
+    case 'user_agent':
+      return typeof value.text === 'string';
+    case 'assistant_agent':
+      return (
+        (value.introText === undefined || typeof value.introText === 'string') &&
+        (value.proseText === undefined || typeof value.proseText === 'string') &&
+        (value.nextStepText === undefined || typeof value.nextStepText === 'string')
+      );
     case 'system_notice':
       return typeof value.text === 'string';
     default:
@@ -277,7 +285,14 @@ function isValidNotebook(value: unknown): value is StudyNotebook {
     Array.isArray(value.pinnedNotes) &&
     value.pinnedNotes.every(isValidPinnedNote) &&
     Array.isArray(value.messages) &&
-    value.messages.every(isValidChatMessage)
+    value.messages.every(isValidChatMessage) &&
+    (value.stage === undefined ||
+      value.stage === 'no_paper' ||
+      value.stage === 'triaged' ||
+      value.stage === 'reading' ||
+      value.stage === 'awaiting_answer' ||
+      value.stage === 'synthesized') &&
+    (value.coveredSections === undefined || isStringArray(value.coveredSections))
   );
 }
 

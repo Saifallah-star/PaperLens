@@ -165,6 +165,13 @@ export interface AssistantPass1Message extends BaseChatMessage {
   kind: 'assistant_pass1';
   output: Pass1Output;
   metrics: InferenceMetrics;
+  introText?: string;
+  proseText?: string;
+  nextStepText?: string;
+  suggestionChips?: string[];
+  isHint?: boolean;
+  isStreaming?: boolean;
+  statusLabel?: string;
 }
 
 export interface UserPass2QuestionMessage extends BaseChatMessage {
@@ -180,6 +187,13 @@ export interface AssistantPass2QuestionMessage extends BaseChatMessage {
   pages: number[];
   output: Pass2QuestionOutput;
   metrics: InferenceMetrics;
+  introText?: string;
+  proseText?: string;
+  nextStepText?: string;
+  suggestionChips?: string[];
+  isHint?: boolean;
+  isStreaming?: boolean;
+  statusLabel?: string;
 }
 
 export interface UserPass2AnswerMessage extends BaseChatMessage {
@@ -197,6 +211,13 @@ export interface AssistantPass2GradeMessage extends BaseChatMessage {
   studentAnswer: string;
   output: Pass2GradeOutput;
   metrics: InferenceMetrics;
+  introText?: string;
+  proseText?: string;
+  nextStepText?: string;
+  suggestionChips?: string[];
+  isHint?: boolean;
+  isStreaming?: boolean;
+  statusLabel?: string;
 }
 
 export interface UserPass3Message extends BaseChatMessage {
@@ -209,6 +230,35 @@ export interface AssistantPass3Message extends BaseChatMessage {
   verifiedStudentNotes: string;
   output: Pass3Output;
   metrics: InferenceMetrics;
+  introText?: string;
+  proseText?: string;
+  nextStepText?: string;
+  suggestionChips?: string[];
+  isHint?: boolean;
+  isStreaming?: boolean;
+  statusLabel?: string;
+}
+
+export interface UserAgentMessage extends BaseChatMessage {
+  kind: 'user_agent';
+  text: string;
+}
+
+export interface AssistantAgentMessage extends BaseChatMessage {
+  kind: 'assistant_agent';
+  intent?: string;
+  passType?: string;
+  introText?: string;
+  proseText?: string;
+  nextStepText?: string;
+  suggestionChips?: string[];
+  isHint?: boolean;
+  isStreaming?: boolean;
+  statusLabel?: string;
+  cardType?: 'pass1' | 'pass2_question' | 'pass2_grade' | 'pass3';
+  cardPayload?: Pass1Response | Pass2QuestionResponse | Pass2GradeResponse | Pass3Response;
+  errorDetail?: string;
+  errorCode?: number;
 }
 
 export interface SystemNoticeMessage extends BaseChatMessage {
@@ -225,7 +275,51 @@ export type ChatMessage =
   | AssistantPass2GradeMessage
   | UserPass3Message
   | AssistantPass3Message
+  | UserAgentMessage
+  | AssistantAgentMessage
   | SystemNoticeMessage;
+
+export type AgentStage = 'no_paper' | 'triaged' | 'reading' | 'awaiting_answer' | 'synthesized';
+
+export interface AgentPendingQuestionPayload {
+  question: string;
+  section_query: string;
+  difficulty: Difficulty;
+}
+
+export interface AgentSessionStatePayload {
+  stage: AgentStage;
+  covered_sections: string[];
+  pending_question: AgentPendingQuestionPayload | null;
+  verified_notes: string[];
+}
+
+export interface AgentMessageStreamRequest {
+  paper_id: string;
+  message: string;
+  preferred_section?: string | null;
+  preferred_difficulty?: Difficulty | null;
+  session_state: AgentSessionStatePayload;
+}
+
+export interface AgentStreamMetaEvent {
+  intent: string;
+  pass_type: 'pass1' | 'pass2_question' | 'pass2_grade' | 'pass3' | 'coach' | 'hint' | 'invalid';
+  is_hint: boolean;
+}
+
+export interface AgentStreamHandlers {
+  onMeta?: (event: AgentStreamMetaEvent) => void;
+  onStatus?: (event: { label: string }) => void;
+  onToken?: (event: { target: 'intro' | 'prose' | 'next_step'; delta: string }) => void;
+  onCard?: (event: {
+    cardType: 'pass1' | 'pass2_question' | 'pass2_grade' | 'pass3';
+    payload: Pass1Response | Pass2QuestionResponse | Pass2GradeResponse | Pass3Response;
+  }) => void;
+  onSuggestions?: (event: { chips: string[] }) => void;
+  onError?: (event: { detail: string; code: number }) => void;
+  onDone?: (event: { session_state: AgentSessionStatePayload }) => void;
+}
 
 export interface StudyNotebook {
   id: string;
@@ -242,6 +336,8 @@ export interface StudyNotebook {
   pendingQuestion: PendingQuestion | null;
   pinnedNotes: PinnedNote[];
   messages: ChatMessage[];
+  stage?: AgentStage;
+  coveredSections?: string[];
 }
 
 export interface SettingsStorageEnvelope {
@@ -264,7 +360,8 @@ export type InFlightOperation =
   | 'pass1'
   | 'pass2_question'
   | 'pass2_grade'
-  | 'pass3';
+  | 'pass3'
+  | 'agent_stream';
 
 export interface InFlightState {
   requestId: number;
@@ -314,4 +411,9 @@ export interface PaperLensTransport {
     payload: Pass3SynthesizeRequest,
     options?: RequestOptions,
   ): Promise<Pass3Response>;
+  streamAgentMessage(
+    payload: AgentMessageStreamRequest,
+    handlers: AgentStreamHandlers,
+    signal?: AbortSignal,
+  ): Promise<void>;
 }

@@ -52,6 +52,8 @@ export function BottomComposer() {
     submitPass2Answer,
     skipPendingQuestion,
     runPass3Synthesis,
+    sendAgentMessage,
+    cancelInFlight,
   } = useWorkspaceNotebooks();
 
   const fileInputId = useId();
@@ -66,6 +68,7 @@ export function BottomComposer() {
   const [sectionDrafts, setSectionDrafts] = useState<Record<string, string>>({});
   const [difficultyByChat, setDifficultyByChat] = useState<Record<string, Difficulty>>({});
   const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
+  const [agentDraftByChat, setAgentDraftByChat] = useState<Record<string, string>>({});
 
   const hasPaper = Boolean(activeNotebook.paperId);
   const isLocked = inFlight !== null;
@@ -74,6 +77,18 @@ export function BottomComposer() {
   const activeNotice = chatNotices[activeNotebook.id] ?? null;
   const currentPass = activeNotebook.currentPass;
   const pendingQuestion = activeNotebook.pendingQuestion;
+
+  const isStreamingAgent =
+    inFlight !== null && inFlight.operation === 'agent_stream';
+  const agentDraft = agentDraftByChat[activeNotebook.id] ?? '';
+
+  const handleAgentSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = agentDraft.trim();
+    if (!trimmed || !hasPaper || isLocked) return;
+    setAgentDraftByChat((prev) => ({ ...prev, [activeNotebook.id]: '' }));
+    await sendAgentMessage(trimmed);
+  };
 
   const sectionQuery = sectionDrafts[activeNotebook.id] ?? '';
   const difficulty: Difficulty = difficultyByChat[activeNotebook.id] ?? 'medium';
@@ -649,6 +664,57 @@ export function BottomComposer() {
               </form>
             )}
           </div>
+
+          {hasPaper && (
+            <form
+              onSubmit={handleAgentSubmit}
+              className="flex items-center gap-2 border-t px-3 py-2"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <input
+                type="text"
+                aria-label="Ask PaperLens coach"
+                disabled={isLocked}
+                value={agentDraft}
+                onChange={(event) =>
+                  setAgentDraftByChat((prev) => ({
+                    ...prev,
+                    [activeNotebook.id]: event.target.value,
+                  }))
+                }
+                placeholder="Ask the coach (e.g., “Illustrate this paper”, “Test me on 3.2.1”, “What is softmax?”)..."
+                className="min-w-0 flex-1 rounded-full border px-3 py-1.5 text-xs transition-colors disabled:opacity-55"
+                style={{
+                  backgroundColor: 'var(--bg)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text)',
+                }}
+              />
+              {isStreamingAgent ? (
+                <button
+                  type="button"
+                  onClick={cancelInFlight}
+                  className="inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--rust)',
+                    color: 'var(--rust)',
+                  }}
+                >
+                  Stop
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={isLocked || agentDraft.trim().length === 0}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-45"
+                  style={{ backgroundColor: 'var(--forest)' }}
+                >
+                  Send
+                </button>
+              )}
+            </form>
+          )}
         </section>
       </div>
     </div>

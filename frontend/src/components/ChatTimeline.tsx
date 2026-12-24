@@ -1,5 +1,6 @@
 import { useSettingsConnection, useWorkspaceNotebooks } from '../store/useWorkspaceStore';
 import type { ChatMessage } from '../types/paperlens';
+import { AgentMessageTurn } from './AgentMessageTurn';
 import { InferenceWaitingSkeleton } from './InferenceWaitingSkeleton';
 import { Pass1Card } from './Pass1Card';
 import { Pass2GradeCard } from './Pass2GradeCard';
@@ -12,19 +13,21 @@ function isUserMessage(msg: ChatMessage): msg is UserChatMessage {
     msg.kind === 'user_pass1' ||
     msg.kind === 'user_pass2_question' ||
     msg.kind === 'user_pass2_answer' ||
-    msg.kind === 'user_pass3'
+    msg.kind === 'user_pass3' ||
+    msg.kind === 'user_agent'
   );
 }
 
 export function ChatTimeline() {
   const { settings, healthData } = useSettingsConnection();
-  const { activeNotebook, inFlight, cancelInFlight, togglePinGradeMessage } =
+  const { activeNotebook, inFlight, cancelInFlight, togglePinGradeMessage, sendAgentMessage } =
     useWorkspaceNotebooks();
 
   const isInferenceInActive =
     inFlight !== null &&
     inFlight.chatId === activeNotebook.id &&
-    inFlight.operation !== 'upload';
+    inFlight.operation !== 'upload' &&
+    inFlight.operation !== 'agent_stream';
 
   const optimisticUserTurn =
     isInferenceInActive &&
@@ -88,6 +91,24 @@ export function ChatTimeline() {
 
         if (msg.kind === 'assistant_pass3') {
           return <Pass3Card key={msg.id} message={msg} />;
+        }
+
+        if (msg.kind === 'assistant_agent') {
+          const isPinned = activeNotebook.pinnedNotes.some(
+            (note) => note.sourceMessageId === msg.id,
+          );
+          return (
+            <AgentMessageTurn
+              key={msg.id}
+              message={msg}
+              isPinned={isPinned}
+              onTogglePin={togglePinGradeMessage}
+              onChipClick={(chip) => {
+                void sendAgentMessage(chip);
+              }}
+              chipsDisabled={inFlight !== null}
+            />
+          );
         }
 
         return null;
