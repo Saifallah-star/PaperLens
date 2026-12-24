@@ -1184,6 +1184,7 @@ export function WorkspaceNotebookProvider({
         return false;
       }
       const isStillCurrent = () => inFlightRef.current?.requestId === currentRequestId;
+      let receivedAnyContent = false;
       try {
         await transport.streamAgentMessage(
           {
@@ -1206,6 +1207,7 @@ export function WorkspaceNotebookProvider({
               patchAssistant((m) => ({ ...m, statusLabel: ev.label }));
             },
             onToken(ev) {
+              receivedAnyContent = true;
               patchAssistant((m) => {
                 if (ev.target === 'intro') {
                   return { ...m, introText: (m.introText ?? '') + ev.delta };
@@ -1218,6 +1220,7 @@ export function WorkspaceNotebookProvider({
             },
             onCard(ev) {
               if (!isStillCurrent()) return;
+              receivedAnyContent = true;
               updateNotebook(originChatId, (nb) => {
                 const messages = nb.messages.map((m) =>
                   m.id === assistantMsgId && m.kind === 'assistant_agent'
@@ -1290,6 +1293,7 @@ export function WorkspaceNotebookProvider({
             },
             onError(ev) {
               if (!isStillCurrent()) return;
+              receivedAnyContent = true;
               patchAssistant((m) => ({
                 ...m,
                 statusLabel: undefined,
@@ -1324,7 +1328,7 @@ export function WorkspaceNotebookProvider({
           abortController.signal,
         );
 
-        // Ensure streaming flag clears if stream ended without an explicit done frame
+        // Ensure streaming flag clears and surface empty HTTP 200 streams explicitly
         if (isStillCurrent()) {
           updateNotebook(originChatId, (nb) => ({
             ...nb,
@@ -1334,6 +1338,12 @@ export function WorkspaceNotebookProvider({
                 : m,
             ),
           }));
+          if (!receivedAnyContent) {
+            setChatError(
+              originChatId,
+              'The server returned HTTP 200 with an empty stream. Re-run Cells 8 → 10 → 12 → 14 in Colab or check the Colab output logs.',
+            );
+          }
         }
         return true;
       } catch (err) {
