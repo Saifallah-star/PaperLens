@@ -11,7 +11,7 @@ export function Pass3Card({ message }: Pass3CardProps) {
   const { preferences } = useStudyUi();
 
   return (
-    <article aria-label="Pass 3 Synthesis" className="w-full space-y-6">
+    <article aria-label="Pass 3 Synthesis" className="animate-fade-up w-full space-y-6">
       <div>
         <h3 className="font-display m-0 text-[19px] font-bold" style={{ color: 'var(--text)' }}>
           Study Notes &amp; Key Takeaways

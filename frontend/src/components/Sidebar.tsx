@@ -529,7 +529,7 @@ export function Sidebar() {
                 {railHovered && (
                   <div
                     role="tooltip"
-                    className="pointer-events-none absolute top-[3px] left-[62px] z-30 flex items-center rounded-[9px] px-3 py-1.5 shadow-[0px_6px_18px_0px_#234e4233]"
+                    className="animate-tooltip-in pointer-events-none absolute top-[3px] left-[62px] z-30 flex items-center rounded-[9px] px-3 py-1.5 shadow-[0px_6px_18px_0px_#234e4233]"
                     style={{ backgroundColor: 'var(--forest)' }}
                   >
                     <span className="whitespace-nowrap text-[12px] font-medium text-white">
@@ -601,13 +601,13 @@ export function Sidebar() {
     <div className="fixed inset-0 z-40 flex">
       <div
         data-testid="mobile-sidebar-backdrop"
-        className="fixed inset-0 bg-black/25 backdrop-blur-[1px]"
+        className="animate-fade-in fixed inset-0 bg-black/25 backdrop-blur-[2px]"
         aria-hidden="true"
         onClick={() => setMobileSidebarOpen(false)}
       />
       <aside
         aria-label="Workspace sidebar drawer"
-        className="paperlens-floating-shadow relative z-10 h-full"
+        className="animate-drawer-in-left paperlens-floating-shadow relative z-10 h-full"
       >
         {sidebarContent}
       </aside>

@@ -84,7 +84,7 @@ export function EmptyWorkspaceState() {
 
   return (
     <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center justify-center px-6 py-12">
-      <div className="flex flex-col items-center text-center">
+      <div className="animate-fade-up flex flex-col items-center text-center">
         <h2
           className="font-display m-0 text-[28px] font-bold leading-tight tracking-[-0.02em] sm:text-[32px]"
           style={{ color: 'var(--text)' }}
@@ -108,7 +108,7 @@ export function EmptyWorkspaceState() {
         }}
         onDragLeave={() => setIsDragActive(false)}
         onDrop={handleDrop}
-        className="mt-8 flex w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-12 text-center transition-colors"
+        className="animate-fade-up pl-stagger-1 mt-8 flex w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-12 text-center transition-all duration-200 hover:border-[#234E42]/50"
         style={{
           backgroundColor: isDragActive ? 'var(--forest-tint)' : 'var(--dropzone-bg)',
           borderColor: isDragActive ? 'var(--forest)' : 'var(--border-dashed)',
@@ -133,7 +133,7 @@ export function EmptyWorkspaceState() {
           type="button"
           disabled={isLocked}
           onClick={() => fileInputRef.current?.click()}
-          className="mt-5 inline-flex items-center justify-center rounded-[9px] px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#36715E] disabled:opacity-50"
+          className="pl-press mt-5 inline-flex items-center justify-center rounded-[9px] px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-[#36715E] disabled:opacity-50"
           style={{ backgroundColor: 'var(--forest)' }}
         >
           Choose PDF
@@ -183,8 +183,13 @@ export function EmptyWorkspaceState() {
         className="mt-10 grid w-full grid-cols-1 gap-6 border-t pt-6 sm:grid-cols-3"
         style={{ borderColor: 'var(--border)' }}
       >
-        {THREE_STAGE_ITEMS.map((item) => (
-          <div key={item.stage} className="flex flex-col items-start gap-1">
+        {THREE_STAGE_ITEMS.map((item, idx) => (
+          <div
+            key={item.stage}
+            className={`animate-fade-up flex flex-col items-start gap-1 ${
+              idx === 0 ? 'pl-stagger-1' : idx === 1 ? 'pl-stagger-2' : 'pl-stagger-3'
+            }`}
+          >
             <span className="text-[11px] font-medium" style={{ color: 'var(--muted)' }}>
               {item.stage}
             </span>

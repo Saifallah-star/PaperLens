@@ -20,7 +20,7 @@ export function Pass2QuestionCard({ message }: Pass2QuestionCardProps) {
   const depthLabel = DIFFICULTY_LABELS[output.difficulty_level] ?? output.difficulty_level;
 
   return (
-    <article aria-label="Pass 2 Socratic Question" className="w-full space-y-3">
+    <article aria-label="Pass 2 Socratic Question" className="animate-fade-up w-full space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
         <span className="font-semibold" style={{ color: 'var(--forest)' }}>
           Guided Question · <span className="font-mono">{sectionMatched}</span>

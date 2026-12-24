@@ -39,7 +39,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
     return (
       <article
         aria-label="Pass 2 Rubric Evaluation"
-        className="w-full space-y-3 rounded-xl border p-4"
+        className="animate-fade-up w-full space-y-3 rounded-xl border p-4"
         style={{
           backgroundColor: 'var(--rust-tint)',
           borderColor: 'var(--rust-border)',
@@ -100,7 +100,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
   return (
     <article
       aria-label="Pass 2 Rubric Evaluation"
-      className="w-full space-y-4 rounded-xl border p-5"
+      className="animate-fade-up w-full space-y-4 rounded-xl border p-5"
       style={{
         backgroundColor: 'var(--surface)',
         borderColor: 'var(--border)',
@@ -138,7 +138,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
           style={{ backgroundColor: '#ECE8DF' }}
         >
           <div
-            className="h-full rounded-full transition-all"
+            className="pl-progress-fill h-full rounded-full"
             style={{
               width: `${score}%`,
               backgroundColor: verdict.colorVar,

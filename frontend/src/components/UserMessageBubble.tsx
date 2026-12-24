@@ -19,7 +19,7 @@ export interface UserMessageBubbleProps {
 
 export function UserMessageBubble({ message }: UserMessageBubbleProps) {
   return (
-    <div className="flex justify-end">
+    <div className="animate-fade-up flex justify-end">
       <div
         className="max-w-[78%] rounded-2xl border px-4 py-2.5 text-sm leading-relaxed"
         style={{
