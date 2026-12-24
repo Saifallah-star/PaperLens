@@ -296,6 +296,8 @@ export interface AgentPendingQuestionPayload {
 export interface AgentSessionStatePayload {
   stage: AgentStage;
   last_section?: string | null;
+  last_chunk_id?: number | null;
+  last_question?: string | null;
   covered_sections: string[];
   pending_question: AgentPendingQuestionPayload | null;
   verified_notes: string[];
@@ -345,6 +347,8 @@ export interface StudyNotebook {
   messages: ChatMessage[];
   stage?: AgentStage;
   lastSection?: string | null;
+  lastChunkId?: number | null;
+  lastQuestion?: string | null;
   coveredSections?: string[];
 }
 

@@ -1134,6 +1134,8 @@ export function WorkspaceNotebookProvider({
       const sessionState: AgentSessionStatePayload = {
         stage: derivedStage,
         last_section: notebook.lastSection ?? null,
+        last_chunk_id: notebook.lastChunkId ?? null,
+        last_question: notebook.lastQuestion ?? null,
         covered_sections: notebook.coveredSections ?? [],
         pending_question: notebook.pendingQuestion
           ? {
@@ -1302,6 +1304,14 @@ export function WorkspaceNotebookProvider({
                 ...nb,
                 stage: ev.session_state.stage,
                 lastSection: ev.session_state.last_section ?? nb.lastSection ?? null,
+                lastChunkId:
+                  ev.session_state.last_chunk_id !== undefined
+                    ? ev.session_state.last_chunk_id
+                    : nb.lastChunkId ?? null,
+                lastQuestion:
+                  ev.session_state.last_question !== undefined
+                    ? ev.session_state.last_question
+                    : nb.lastQuestion ?? null,
                 coveredSections: ev.session_state.covered_sections,
                 messages: nb.messages.map((m) =>
                   m.id === assistantMsgId && m.kind === 'assistant_agent'
