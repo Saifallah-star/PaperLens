@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { BackendSettingsModal } from './components/BackendSettingsModal';
+import { BottomComposer } from './components/BottomComposer';
+import { ChatTimeline } from './components/ChatTimeline';
 import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
 import { EmptyWorkspaceState } from './components/EmptyWorkspaceState';
 import { NoticeBanner } from './components/NoticeBanner';
@@ -76,18 +78,17 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
     activeNotebook,
     inFlight,
     storageNotice,
-    chatErrors,
-    chatNotices,
     dismissStorageNotice,
-    setChatError,
-    setChatNotice,
     cancelInFlight,
   } = useWorkspaceStore();
 
-  const activeError = chatErrors[activeNotebook.id] ?? null;
-  const activeNotice = chatNotices[activeNotebook.id] ?? null;
   const isUploadingInActive =
     inFlight?.chatId === activeNotebook.id && inFlight.operation === 'upload';
+  const isInferenceInActive =
+    inFlight !== null &&
+    inFlight.chatId === activeNotebook.id &&
+    inFlight.operation !== 'upload';
+  const showTimeline = activeNotebook.messages.length > 0 || isInferenceInActive;
 
   return (
     <div
@@ -99,28 +100,14 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopHeaderBar />
 
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          {(storageNotice || activeNotice || activeError || isUploadingInActive) && (
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8">
+          {(storageNotice || isUploadingInActive) && (
             <div className="mx-auto w-full max-w-[780px] space-y-2 px-4 pt-3 sm:px-6">
               {storageNotice && (
                 <NoticeBanner
                   message={storageNotice}
                   tone="info"
                   onDismiss={dismissStorageNotice}
-                />
-              )}
-              {activeNotice && (
-                <NoticeBanner
-                  message={activeNotice}
-                  tone="info"
-                  onDismiss={() => setChatNotice(activeNotebook.id, null)}
-                />
-              )}
-              {activeError && (
-                <NoticeBanner
-                  message={activeError}
-                  tone="error"
-                  onDismiss={() => setChatError(activeNotebook.id, null)}
                 />
               )}
               {isUploadingInActive && inFlight && (
@@ -133,53 +120,10 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
             </div>
           )}
 
-          {activeNotebook.messages.length === 0 ? (
-            <EmptyWorkspaceState />
-          ) : (
-            <div className="mx-auto w-full max-w-[780px] flex-1 space-y-4 px-4 py-6 sm:px-6">
-              {activeNotebook.messages.map((msg) => {
-                if (msg.kind === 'system_notice') {
-                  return (
-                    <div
-                      key={msg.id}
-                      role="separator"
-                      aria-label={msg.text}
-                      className="flex items-center gap-3 py-1"
-                    >
-                      <span className="h-px flex-1" style={{ backgroundColor: 'var(--border)' }} />
-                      <span
-                        className="rounded-full border px-3 py-0.5 font-mono text-[11px]"
-                        style={{
-                          backgroundColor: 'var(--sidebar-bg)',
-                          borderColor: 'var(--border)',
-                          color: 'var(--muted)',
-                        }}
-                      >
-                        {msg.text}
-                      </span>
-                      <span className="h-px flex-1" style={{ backgroundColor: 'var(--border)' }} />
-                    </div>
-                  );
-                }
-
-                return (
-                  <div
-                    key={msg.id}
-                    className="rounded-2xl border px-4 py-3 text-sm"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border)',
-                    }}
-                  >
-                    <span className="font-mono text-xs" style={{ color: 'var(--muted)' }}>
-                      {msg.kind}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {showTimeline ? <ChatTimeline /> : <EmptyWorkspaceState />}
         </main>
+
+        <BottomComposer />
       </div>
 
       <RightDrawerShell onSelectSection={onSelectSection} />

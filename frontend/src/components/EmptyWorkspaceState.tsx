@@ -22,6 +22,7 @@ export function EmptyWorkspaceState() {
   const {
     settings,
     activeNotebook,
+    inFlight,
     openSettingsModal,
     setDemoMode,
     setRightDrawerOpen,
@@ -29,6 +30,7 @@ export function EmptyWorkspaceState() {
 
   const isUnconfigured = !settings.demoMode && settings.baseUrl.trim() === '';
   const hasAttachedPaper = Boolean(activeNotebook.paperId);
+  const isLocked = inFlight !== null;
 
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6">
@@ -72,8 +74,9 @@ export function EmptyWorkspaceState() {
               </button>
               <button
                 type="button"
+                disabled={isLocked}
                 onClick={() => setDemoMode(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors hover:bg-black/[0.02]"
+                className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors hover:bg-black/[0.02] disabled:opacity-45"
                 style={{
                   backgroundColor: 'var(--surface)',
                   borderColor: 'var(--border)',

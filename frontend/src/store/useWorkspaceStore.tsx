@@ -15,15 +15,19 @@ import {
   normalizeBaseUrl,
 } from '../api/paperlensClient';
 import type {
+  AssistantPass1Message,
   BackendConnectionStatus,
   CachedPaperMetadata,
+  ChatMessage,
   ConnectionLogEntry,
   HealthResponse,
+  InFlightOperation,
   InFlightState,
   PaperLensTransport,
   PassNumber,
   SettingsStorageEnvelope,
   StudyNotebook,
+  UserPass1Message,
   WorkspaceMode,
   WorkspaceStorageEnvelope,
 } from '../types/paperlens';
@@ -57,6 +61,31 @@ export interface RequestedSectionQuery {
   chatId: string;
   sectionQuery: string;
   seq: number;
+}
+
+export type InferenceOperation = Exclude<InFlightOperation, 'upload'>;
+
+export interface ExecuteInferenceOptions<TResult> {
+  operation: InferenceOperation;
+  chatId?: string;
+  optimisticUserMessage?: ChatMessage;
+  execute: (transport: PaperLensTransport, signal: AbortSignal) => Promise<TResult>;
+  onCommit: (
+    notebook: StudyNotebook,
+    result: TResult,
+    meta: { nowIso: string; optimisticUserMessage?: ChatMessage },
+  ) => StudyNotebook;
+}
+
+export type ExecuteInferenceResult<TResult> =
+  | { ok: true; result: TResult }
+  | { ok: false; reason: 'locked' | 'unconfigured' | 'aborted' | 'error' };
+
+function createMessageId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
 export interface WorkspaceContextValue {
@@ -123,7 +152,11 @@ export interface WorkspaceContextValue {
   // Section Navigator -> Pass 2 seam for Ticket #3
   selectSectionForPass2: (sectionQuery: string) => void;
 
-  // In-flight & ephemeral feedback seams
+  // In-flight & inference execution seams (shared across Pass 1, Pass 2, Pass 3)
+  executeInference: <TResult>(
+    options: ExecuteInferenceOptions<TResult>,
+  ) => Promise<ExecuteInferenceResult<TResult>>;
+  runPass1Triage: (targetChatId?: string) => Promise<boolean>;
   setInFlight: (next: InFlightState | null) => void;
   cancelInFlight: () => void;
   setChatError: (chatId: string, message: string | null) => void;
@@ -433,6 +466,12 @@ export function WorkspaceProvider({
 
   const saveBaseUrl = useCallback(
     async (rawUrl: string): Promise<TestConnectionResult> => {
+      if (inFlightRef.current !== null) {
+        return {
+          ok: false,
+          error: 'Wait for the active request to finish before changing the backend URL.',
+        };
+      }
       const trimmed = rawUrl.trim();
       if (!trimmed) {
         const nextSettings: SettingsStorageEnvelope = {
@@ -930,6 +969,130 @@ export function WorkspaceProvider({
     });
   }, []);
 
+  const executeInference = useCallback(
+    async <TResult,>(
+      options: ExecuteInferenceOptions<TResult>,
+    ): Promise<ExecuteInferenceResult<TResult>> => {
+      if (inFlightRef.current !== null) {
+        return { ok: false, reason: 'locked' };
+      }
+
+      const originChatId = options.chatId ?? workspaceRef.current.activeChatId;
+      setChatError(originChatId, null);
+      setChatNotice(originChatId, null);
+
+      if (!settingsRef.current.demoMode && settingsRef.current.baseUrl.trim() === '') {
+        openSettingsModal(
+          'Configure your Colab ngrok URL or enable Demo Mode before running analysis.',
+        );
+        return { ok: false, reason: 'unconfigured' };
+      }
+
+      const transport = getTransport();
+      if (!transport) {
+        openSettingsModal(
+          'Configure your Colab ngrok URL or enable Demo Mode before running analysis.',
+        );
+        return { ok: false, reason: 'unconfigured' };
+      }
+
+      const requestId = ++requestIdRef.current;
+      const abortController = new AbortController();
+      const lock: InFlightState = {
+        requestId,
+        chatId: originChatId,
+        operation: options.operation,
+        startedAt: Date.now(),
+        abortController,
+        optimisticUserMessage: options.optimisticUserMessage,
+      };
+      setInFlight(lock);
+
+      const getCurrentInFlightRequestId = () => inFlightRef.current?.requestId ?? null;
+
+      try {
+        const result = await options.execute(transport, abortController.signal);
+        if (getCurrentInFlightRequestId() !== requestId) {
+          return { ok: false, reason: 'aborted' };
+        }
+
+        setInFlight(null);
+        const nowIso = new Date().toISOString();
+        updateNotebook(originChatId, (nb) =>
+          options.onCommit(nb, result, {
+            nowIso,
+            optimisticUserMessage: options.optimisticUserMessage,
+          }),
+        );
+        return { ok: true, result };
+      } catch (err) {
+        if (getCurrentInFlightRequestId() !== requestId) {
+          return { ok: false, reason: 'aborted' };
+        }
+
+        setInFlight(null);
+
+        if (err instanceof PaperLensApiError && err.code === 'ABORTED') {
+          setChatNotice(
+            originChatId,
+            'Request cancelled on client. Note: the Colab GPU may finish the previous run before accepting the next request.',
+          );
+          return { ok: false, reason: 'aborted' };
+        }
+
+        setChatError(
+          originChatId,
+          err instanceof Error ? err.message : 'Inference request failed. Please try again.',
+        );
+        return { ok: false, reason: 'error' };
+      }
+    },
+    [getTransport, openSettingsModal, setChatError, setChatNotice, setInFlight, updateNotebook],
+  );
+
+  const runPass1Triage = useCallback(
+    async (targetChatId?: string): Promise<boolean> => {
+      const originChatId = targetChatId ?? workspaceRef.current.activeChatId;
+      const targetNotebook = workspaceRef.current.chats.find((c) => c.id === originChatId);
+      if (!targetNotebook || !targetNotebook.paperId) {
+        return false;
+      }
+
+      const paperId = targetNotebook.paperId;
+      const optimisticUserMessage: UserPass1Message = {
+        id: createMessageId('u_p1'),
+        createdAt: new Date().toISOString(),
+        kind: 'user_pass1',
+        label: 'Run Pass 1: Triage & Context',
+      };
+
+      const outcome = await executeInference({
+        operation: 'pass1',
+        chatId: originChatId,
+        optimisticUserMessage,
+        execute: (transport, signal) => transport.runPass1(paperId, { signal }),
+        onCommit: (nb, response, { nowIso, optimisticUserMessage: userTurn }) => {
+          const assistantMsg: AssistantPass1Message = {
+            id: createMessageId('a_p1'),
+            createdAt: nowIso,
+            kind: 'assistant_pass1',
+            output: response.output,
+            metrics: response.metrics,
+          };
+          const appended = userTurn ? [userTurn, assistantMsg] : [assistantMsg];
+          return {
+            ...nb,
+            updatedAt: nowIso,
+            messages: [...nb.messages, ...appended],
+          };
+        },
+      });
+
+      return outcome.ok;
+    },
+    [executeInference],
+  );
+
   const cancelInFlight = useCallback(() => {
     const current = inFlightRef.current;
     if (!current) return;
@@ -1006,6 +1169,8 @@ export function WorkspaceProvider({
       selectIndexedPaper,
       resolvePaperReplacement,
       selectSectionForPass2,
+      executeInference,
+      runPass1Triage,
       setInFlight,
       cancelInFlight,
       setChatError,
@@ -1060,6 +1225,8 @@ export function WorkspaceProvider({
       selectIndexedPaper,
       resolvePaperReplacement,
       selectSectionForPass2,
+      executeInference,
+      runPass1Triage,
       setInFlight,
       cancelInFlight,
       setChatError,
