@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { BackendSettingsModal } from './components/BackendSettingsModal';
 import { BottomComposer } from './components/BottomComposer';
 import { ChatTimeline } from './components/ChatTimeline';
@@ -7,18 +7,21 @@ import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
 import { ConfirmDiscardDraftModal } from './components/ConfirmDiscardDraftModal';
 import { EmptyWorkspaceState } from './components/EmptyWorkspaceState';
 import { NoticeBanner } from './components/NoticeBanner';
+import { PaperLibraryModal } from './components/PaperLibraryModal';
 import { PaperReplacementModal } from './components/PaperReplacementModal';
 import { RightDrawerShell } from './components/RightDrawerShell';
 import { Sidebar } from './components/Sidebar';
+import { StudyPreferencesModal } from './components/StudyPreferencesModal';
 import { TopHeaderBar } from './components/TopHeaderBar';
 import {
-  WorkspaceProvider,
   useSettingsConnection,
   useUiShell,
   useWorkspaceNotebooks,
+  WorkspaceProvider,
 } from './store/useWorkspaceStore';
+import { StudyUiProvider, useStudyUi } from './store/StudyUiContext';
 
-interface WorkspaceShellProps {
+export interface WorkspaceShellProps {
   onSelectSection?: (sectionQuery: string) => void;
 }
 
@@ -36,15 +39,17 @@ function UploadInFlightBanner({
   );
 
   useEffect(() => {
-    setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
-    const id = window.setInterval(() => {
+    const update = () => {
       setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
-    }, 1000);
+    };
+    update();
+    const id = window.setInterval(update, 1000);
     return () => window.clearInterval(id);
   }, [startedAt]);
 
   return (
     <div
+      role="status"
       aria-live="polite"
       className="flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
       style={{
@@ -79,74 +84,83 @@ function UploadInFlightBanner({
 }
 
 function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
+  const { settings, healthStatus, retryConnection, storageNotice, dismissStorageNotice } =
+    useSettingsConnection();
   const {
-    settings,
-    healthStatus,
-    healthError,
-    storageNotice,
-    dismissStorageNotice,
-    retryConnection,
-  } = useSettingsConnection();
-  const { openSettingsModal } = useUiShell();
+    chatErrors,
+    openSettingsModal,
+    setChatError,
+  } = useUiShell();
+  const {
+    preferences,
+    setPreferences,
+    studyPrefsOpen,
+    closeStudyPrefs,
+    paperLibraryOpen,
+    closePaperLibrary,
+  } = useStudyUi();
   const { activeNotebook, inFlight, cancelInFlight } = useWorkspaceNotebooks();
 
   const isUploadingInActive =
-    inFlight?.chatId === activeNotebook.id && inFlight.operation === 'upload';
-  const isInferenceInActive =
     inFlight !== null &&
     inFlight.chatId === activeNotebook.id &&
-    inFlight.operation !== 'upload';
-  const showTimeline = activeNotebook.messages.length > 0 || isInferenceInActive;
-  const showTopOfflineBanner =
-    !settings.demoMode && healthStatus === 'offline' && activeNotebook.paperId !== null;
+    inFlight.operation === 'upload';
+  const activeUploadError =
+    !activeNotebook.paperId ? (chatErrors[activeNotebook.id] ?? null) : null;
+  const showTimeline = activeNotebook.messages.length > 0 || (inFlight !== null && inFlight.chatId === activeNotebook.id && inFlight.operation !== 'upload');
 
   return (
     <div
       className="flex h-full w-full overflow-hidden"
-      style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+      style={{
+        backgroundColor: 'var(--bg)',
+        color: 'var(--text)',
+      }}
     >
       <Sidebar />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopHeaderBar />
 
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8">
-          {(storageNotice || showTopOfflineBanner || isUploadingInActive) && (
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {storageNotice && (
+            <div className="mx-auto w-full max-w-[780px] px-4 pt-3 sm:px-6">
+              <NoticeBanner
+                tone="info"
+                message={storageNotice}
+                onDismiss={dismissStorageNotice}
+              />
+            </div>
+          )}
+
+          {(activeUploadError || isUploadingInActive) && (
             <div className="mx-auto w-full max-w-[780px] space-y-2 px-4 pt-3 sm:px-6">
-              {storageNotice && (
-                <NoticeBanner
-                  message={storageNotice}
-                  tone="info"
-                  onDismiss={dismissStorageNotice}
-                />
-              )}
-              {showTopOfflineBanner && (
+              {activeUploadError && (
                 <div
+                  role="alert"
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
                   style={{
                     backgroundColor: 'var(--rust-tint)',
-                    borderColor: 'var(--rust)',
+                    borderColor: 'var(--rust-border)',
                     color: 'var(--rust)',
                   }}
                 >
-                  <span>
-                    {healthError ??
-                      'Colab backend is offline. Retry the connection or update Backend Settings.'}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => void retryConnection()}
-                      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors"
-                      style={{
-                        backgroundColor: 'var(--surface)',
-                        borderColor: 'var(--rust)',
-                        color: 'var(--rust)',
-                      }}
-                    >
-                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                      Retry Connection
-                    </button>
+                  <span className="min-w-0 flex-1 font-medium">{activeUploadError}</span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {!settings.demoMode && healthStatus === 'offline' && (
+                      <button
+                        type="button"
+                        onClick={() => void retryConnection()}
+                        className="rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--rust)',
+                          color: 'var(--rust)',
+                        }}
+                      >
+                        Retry Connection
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => openSettingsModal()}
@@ -158,6 +172,14 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
                       }}
                     >
                       Backend Settings
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Dismiss error"
+                      onClick={() => setChatError(activeNotebook.id, null)}
+                      className="text-[11px] font-semibold hover:underline"
+                    >
+                      Dismiss
                     </button>
                   </div>
                 </div>
@@ -180,6 +202,14 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
 
       <RightDrawerShell onSelectSection={onSelectSection} />
       <BackendSettingsModal />
+      <StudyPreferencesModal
+        open={studyPrefsOpen}
+        onClose={closeStudyPrefs}
+        preferences={preferences}
+        onSave={setPreferences}
+        onOpenBackendSettings={() => openSettingsModal()}
+      />
+      <PaperLibraryModal open={paperLibraryOpen} onClose={closePaperLibrary} />
       <ConfirmDeleteModal />
       <ConfirmDiscardDraftModal />
       <PaperReplacementModal />
@@ -196,7 +226,9 @@ export interface AppProps {
 export function App({ fetchImpl, demoDelayMs, onSelectSection }: AppProps = {}) {
   return (
     <WorkspaceProvider fetchImpl={fetchImpl} demoDelayMs={demoDelayMs}>
-      <WorkspaceShell onSelectSection={onSelectSection} />
+      <StudyUiProvider>
+        <WorkspaceShell onSelectSection={onSelectSection} />
+      </StudyUiProvider>
     </WorkspaceProvider>
   );
 }

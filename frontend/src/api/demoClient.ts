@@ -1,4 +1,6 @@
 import type {
+  AgentMessageStreamRequest,
+  AgentStreamHandlers,
   CachedPaperMetadata,
   ConnectionLogEntry,
   HealthResponse,
@@ -575,6 +577,288 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
         emitLog(
           'POST',
           '/pass3/synthesize',
+          startedAt,
+          apiErr?.status ?? null,
+          false,
+          apiErr?.message,
+        );
+        throw err;
+      }
+    },
+
+    async streamAgentMessage(
+      payload: AgentMessageStreamRequest,
+      handlers: AgentStreamHandlers,
+      signal?: AbortSignal,
+    ) {
+      const startedAt = Date.now();
+      const emitWords = async (
+        target: 'intro' | 'prose' | 'next_step',
+        text: string,
+      ) => {
+        const chunks = text.match(/\S+\s*/g) ?? [text];
+        for (const delta of chunks) {
+          if (signal?.aborted) {
+            throw new PaperLensApiError('Request aborted.', { code: 'ABORTED' });
+          }
+          handlers.onToken?.({ target, delta });
+          if (inferenceDelayMs > 0) {
+            await waitWithAbort(Math.min(18, Math.max(4, Math.floor(inferenceDelayMs / 8))), signal);
+          }
+        }
+      };
+
+      try {
+        const msg = payload.message.trim();
+        const lower = msg.toLowerCase();
+        const state = {
+          ...payload.session_state,
+          covered_sections: [...payload.session_state.covered_sections],
+          verified_notes: [...payload.session_state.verified_notes],
+        };
+
+        const isProfanityOrJunk =
+          /^[\s\W]*(what the fuck|wtf|fuck|shit|damn|asdf|qwerty|lol|hi|hey|hello)[\s\W]*$/i.test(
+            msg,
+          );
+        const isOverview =
+          /\b(illustrate|walk me through|summarize|summary|overview|what is this paper|explain this paper|triage|pass\s*1)\b/i.test(
+            lower,
+          );
+        const isSynth =
+          /\b(synthesize|synthesis|pass\s*3|wrap\s*up|research nuggets?)\b/i.test(lower);
+        const isSocratic =
+          /\b(test me|quiz me|ask me|socratic|pass\s*2|next section|question on)\b/i.test(
+            lower,
+          );
+        const isHint =
+          /\b(hint|clue|stuck|what is|what does|define|clarify|softmax|d_k|help)\b|\?/i.test(
+            lower,
+          );
+
+        if (isProfanityOrJunk) {
+          handlers.onMeta?.({
+            intent: 'off_topic_or_invalid',
+            pass_type: 'invalid',
+            is_hint: false,
+          });
+          await emitWords(
+            'prose',
+            'That message does not match the current paper. Try asking for an overview, requesting a Socratic question on **3.2.1 Scaled Dot-Product Attention**, or asking about a concept in the paper.',
+          );
+          handlers.onSuggestions?.({
+            chips: [
+              'Illustrate this paper',
+              'Test me on 3.2.1 Scaled Dot-Product Attention',
+            ],
+          });
+          handlers.onDone?.({ session_state: state });
+          emitLog('POST', '/agent/message/stream', startedAt, 200, true);
+          return;
+        }
+
+        if (state.stage === 'awaiting_answer' && state.pending_question && isHint) {
+          handlers.onMeta?.({
+            intent: 'ask_hint_or_prerequisite',
+            pass_type: 'hint',
+            is_hint: true,
+          });
+          handlers.onStatus?.({ label: 'Preparing grounded hint...' });
+          await waitWithAbort(inferenceDelayMs, signal);
+          await emitWords(
+            'prose',
+            'Softmax converts a vector of raw scores into probabilities that sum to 1. When input magnitudes grow very large, softmax pushes outputs toward 0 or 1 where its gradient becomes nearly zero. Think about how scaling the dot products affects those input magnitudes before softmax.\n\n**Next step:** Return to the active question above and explain the effect in your own words.',
+          );
+          handlers.onSuggestions?.({ chips: ['Back to my question'] });
+          handlers.onDone?.({ session_state: state });
+          emitLog('POST', '/agent/message/stream', startedAt, 200, true);
+          return;
+        }
+
+        if (
+          state.stage === 'awaiting_answer' &&
+          state.pending_question &&
+          !isOverview &&
+          !isSynth &&
+          !isSocratic
+        ) {
+          const pq = state.pending_question;
+          handlers.onMeta?.({
+            intent: 'answer_active_question',
+            pass_type: 'pass2_grade',
+            is_hint: false,
+          });
+          handlers.onStatus?.({ label: 'Grading answer & checking verbatim evidence...' });
+          const grade = await this.runPass2Grade(
+            {
+              paper_id: payload.paper_id,
+              section_query: pq.section_query,
+              question: pq.question,
+              student_answer: msg,
+            },
+            { signal },
+          );
+          handlers.onCard?.({ cardType: 'pass2_grade', payload: grade });
+          if (!grade.output.is_distorted && grade.output.accuracy_score >= 70) {
+            if (!state.verified_notes.includes(msg)) state.verified_notes.push(msg);
+            if (!state.covered_sections.includes(pq.section_query)) {
+              state.covered_sections.push(pq.section_query);
+            }
+            state.stage = 'reading';
+            state.pending_question = null;
+            await emitWords(
+              'next_step',
+              '**Next step:** Great grounding. Try a **hard** follow-up, move to the next section, or run **Pass 3 synthesis**.',
+            );
+            handlers.onSuggestions?.({
+              chips: ['Synthesize my notes', 'Test me on the next section'],
+            });
+          } else {
+            state.stage = 'reading';
+            state.pending_question = null;
+            await emitWords(
+              'next_step',
+              '**Next step:** Review the missing points and verbatim evidence above, then re-test this section or ask for a prerequisite hint.',
+            );
+            handlers.onSuggestions?.({
+              chips: [`Test me on ${pq.section_query}`, 'Give me a hint'],
+            });
+          }
+          handlers.onDone?.({ session_state: state });
+          emitLog('POST', '/agent/message/stream', startedAt, 200, true);
+          return;
+        }
+
+        if (isSynth) {
+          handlers.onMeta?.({
+            intent: 'run_synthesis',
+            pass_type: 'pass3',
+            is_hint: false,
+          });
+          handlers.onStatus?.({ label: 'Synthesizing research nuggets & counter-perspectives...' });
+          const notes =
+            msg.length >= 25 && msg.split(/\s+/).length >= 4 && !/synthesize my notes/i.test(msg)
+              ? msg
+              : state.verified_notes.map((n) => `- ${n}`).join('\n');
+          if (!notes.trim()) {
+            await emitWords(
+              'prose',
+              'Please write a short study note referencing a concept from this paper (or pass a Pass 2 question first).\n\n**Next step:** Pass a Pass 2 Socratic question or add a note about a section, then try Pass 3 again.',
+            );
+            handlers.onError?.({
+              detail:
+                'Please write a short study note (at least 4 words and 25 characters) referencing a concept from the paper, or use verified Pass 2 notes.',
+              code: 422,
+            });
+            handlers.onSuggestions?.({
+              chips: ['Test me on 3.2.1 Scaled Dot-Product Attention', 'Illustrate this paper'],
+            });
+            return;
+          }
+          const pass3 = await this.runPass3Synthesize(
+            { paper_id: payload.paper_id, verified_student_notes: notes },
+            { signal },
+          );
+          handlers.onCard?.({ cardType: 'pass3', payload: pass3 });
+          state.stage = 'synthesized';
+          await emitWords(
+            'next_step',
+            '**Next step:** Explore the **Open Questions** and **Counter-Perspectives** above, or export your study notebook as Markdown/JSON.',
+          );
+          handlers.onSuggestions?.({ chips: ['Test me on another section'] });
+          handlers.onDone?.({ session_state: state });
+          emitLog('POST', '/agent/message/stream', startedAt, 200, true);
+          return;
+        }
+
+        if (isSocratic) {
+          handlers.onMeta?.({
+            intent: 'start_socratic',
+            pass_type: 'pass2_question',
+            is_hint: false,
+          });
+          const sec = payload.preferred_section || '3.2.1 Scaled Dot-Product Attention';
+          handlers.onStatus?.({ label: `Generating medium Socratic question for ${sec}...` });
+          const q = await this.runPass2Question(
+            {
+              paper_id: payload.paper_id,
+              section_query: sec,
+              difficulty: payload.preferred_difficulty ?? 'medium',
+            },
+            { signal },
+          );
+          handlers.onCard?.({ cardType: 'pass2_question', payload: q });
+          state.stage = 'awaiting_answer';
+          state.pending_question = {
+            question: q.output.question,
+            section_query: q.section_matched,
+            difficulty: q.output.difficulty_level,
+          };
+          await emitWords(
+            'next_step',
+            '**Next step:** Explain your answer in your own words without checking a summary. If a term feels unclear, ask for a hint first.',
+          );
+          handlers.onSuggestions?.({
+            chips: ['Give me a hint', 'What is softmax?'],
+          });
+          handlers.onDone?.({ session_state: state });
+          emitLog('POST', '/agent/message/stream', startedAt, 200, true);
+          return;
+        }
+
+        if (isHint && !isOverview && !isSynth && !isSocratic) {
+          handlers.onMeta?.({
+            intent: 'ask_hint_or_prerequisite',
+            pass_type: 'hint',
+            is_hint: true,
+          });
+          handlers.onStatus?.({ label: 'Preparing grounded hint...' });
+          await waitWithAbort(inferenceDelayMs, signal);
+          await emitWords(
+            'prose',
+            'Self-attention relates different positions of a single sequence to compute a representation of that sequence in parallel without recurrence.\n\n**Next step:** Ask for a **Pass 2 Socratic question** on **3.2.1 Scaled Dot-Product Attention** to check your understanding.',
+          );
+          handlers.onSuggestions?.({
+            chips: ['Test me on 3.2.1 Scaled Dot-Product Attention'],
+          });
+          handlers.onDone?.({ session_state: state });
+          emitLog('POST', '/agent/message/stream', startedAt, 200, true);
+          return;
+        }
+
+        // Default: overview / Pass 1 triage
+        handlers.onMeta?.({
+          intent: 'want_overview_or_summary',
+          pass_type: 'pass1',
+          is_hint: false,
+        });
+        await emitWords(
+          'intro',
+          'PaperLens skips passive one-shot summaries so you build real comprehension instead. Starting with **Pass 1 (Triage)** to extract prerequisites, verbatim-verified claims, assumptions, and a Five Cs draft.',
+        );
+        handlers.onStatus?.({ label: 'Reading Abstract, Introduction & Conclusion...' });
+        const pass1 = await this.runPass1(payload.paper_id, { signal });
+        handlers.onCard?.({ cardType: 'pass1', payload: pass1 });
+        state.stage = 'triaged';
+        state.pending_question = null;
+        await emitWords(
+          'next_step',
+          '**Next step:** Read **3.2.1 Scaled Dot-Product Attention** and **5 Training** in the paper, then ask for a **Pass 2 Socratic question** to test your understanding.',
+        );
+        handlers.onSuggestions?.({
+          chips: [
+            'Test me on 3.2.1 Scaled Dot-Product Attention',
+            'Test me on 5 Training',
+            'What is softmax?',
+          ],
+        });
+        handlers.onDone?.({ session_state: state });
+        emitLog('POST', '/agent/message/stream', startedAt, 200, true);
+      } catch (err) {
+        const apiErr = err instanceof PaperLensApiError ? err : null;
+        emitLog(
+          'POST',
+          '/agent/message/stream',
           startedAt,
           apiErr?.status ?? null,
           false,

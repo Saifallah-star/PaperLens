@@ -1,8 +1,8 @@
-import { AlertTriangle, Check, Pin } from 'lucide-react';
+import { Check, Pin } from 'lucide-react';
+import { useStudyUi } from '../store/StudyUiContext';
 import type { AssistantPass2GradeMessage } from '../types/paperlens';
 import { clampAccuracyScore, getPass2GradeVerdict } from '../utils/pass2';
 import { MetricsMicroChip } from './MetricsMicroChip';
-import { VerbatimQuoteBlock } from './VerbatimQuoteBlock';
 
 export interface Pass2GradeCardProps {
   message: AssistantPass2GradeMessage;
@@ -11,175 +11,192 @@ export interface Pass2GradeCardProps {
 }
 
 export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCardProps) {
-  const { sectionMatched, output, metrics } = message;
-  const verdict = getPass2GradeVerdict(output);
-  const clampedScore = clampAccuracyScore(output.accuracy_score);
+  const { output, metrics } = message;
+  const { preferences } = useStudyUi();
+  const score = clampAccuracyScore(output.accuracy_score);
+  const verdict = getPass2GradeVerdict({
+    accuracy_score: score,
+    is_distorted: output.is_distorted,
+  });
+  const isDistorted = output.is_distorted;
 
-  const pinTooltip = verdict.pinMuted
-    ? 'Caution: Distortion detected in this answer. Review before pinning to Pass 3 notes.'
-    : isPinned
-      ? 'Remove from Pinned Verified Notes'
-      : 'Save this explanation to Pinned Verified Notes for Pass 3 synthesis';
+  const badgeLabel = isDistorted
+    ? 'Misconception flagged'
+    : score >= 70
+      ? 'Verified understanding'
+      : verdict.label;
+
+  const evMeta = output.citation.verified
+    ? [
+        output.citation.page !== null ? `p. ${output.citation.page}` : null,
+        output.citation.section,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : 'Unverified excerpt';
+
+  if (isDistorted) {
+    return (
+      <article
+        aria-label="Pass 2 Rubric Evaluation"
+        className="w-full space-y-3 rounded-xl border p-4"
+        style={{
+          backgroundColor: 'var(--rust-tint)',
+          borderColor: 'var(--rust-border)',
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[12.5px] font-bold" style={{ color: 'var(--rust)' }}>
+            Misconception Detected
+          </span>
+          <span className="font-mono text-[12px] font-bold" style={{ color: 'var(--rust)' }}>
+            {score} / 100 · Incorrect
+          </span>
+        </div>
+
+        <p className="m-0 text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>
+          {output.verbatim_evidence}
+        </p>
+
+        {output.missing_points.length > 0 && (
+          <ul
+            className="m-0 list-disc space-y-1 pl-5 text-[12px]"
+            style={{ color: 'var(--rust)' }}
+          >
+            {output.missing_points.map((pt, idx) => (
+              <li key={`${idx}-${pt.slice(0, 16)}`}>{pt}</li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+          <span className="font-mono" style={{ color: 'var(--rust)' }}>
+            {evMeta}
+          </span>
+          <button
+            type="button"
+            onClick={() => onTogglePin(message.id)}
+            title="Contains a flagged distortion — save only for review"
+            className="inline-flex items-center gap-1 font-medium opacity-70 hover:opacity-100"
+            style={{ color: 'var(--rust)' }}
+          >
+            {isPinned ? (
+              <>
+                <Check className="h-3 w-3" aria-hidden="true" /> Saved
+              </>
+            ) : (
+              <>
+                <Pin className="h-3 w-3" aria-hidden="true" /> Save anyway
+              </>
+            )}
+          </button>
+        </div>
+
+        <MetricsMicroChip metrics={metrics} />
+      </article>
+    );
+  }
 
   return (
     <article
       aria-label="Pass 2 Rubric Evaluation"
-      className="w-full space-y-4 rounded-2xl border p-5 sm:p-6"
+      className="w-full space-y-4 rounded-xl border p-5"
       style={{
         backgroundColor: 'var(--surface)',
         borderColor: 'var(--border)',
-        color: 'var(--text)',
       }}
     >
-      {/* Header */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-2 border-b pb-3"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        <span
-          className="text-[11px] font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--oak)' }}
-        >
-          Pass 2 · Rubric Evaluation
-        </span>
-
-        <span
-          className="max-w-[260px] truncate rounded-full border px-2.5 py-0.5 font-mono text-[11px]"
-          style={{
-            backgroundColor: 'var(--bg)',
-            borderColor: 'var(--border)',
-            color: 'var(--muted)',
-          }}
-          title={sectionMatched}
-        >
-          {sectionMatched}
-        </span>
-      </div>
-
-      {/* Score & 4-state verdict badge + thin progress bar */}
+      {/* Top verdict + score bar */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[12px] font-medium" style={{ color: 'var(--muted)' }}>
+              AI Evaluation
+            </span>
             <span
-              className="text-lg font-bold tracking-tight tabular-nums"
-              style={{ color: 'var(--text)' }}
+              className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+              style={{
+                backgroundColor:
+                  score >= 70
+                    ? 'var(--forest-tint)'
+                    : score >= 60
+                      ? 'var(--amber-tint)'
+                      : 'var(--rust-tint)',
+                color: verdict.colorVar,
+              }}
             >
-              {output.accuracy_score} / 100
+              {badgeLabel}
             </span>
           </div>
-
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
-            style={{
-              backgroundColor: verdict.tintVar,
-              borderColor: verdict.colorVar,
-              color: verdict.colorVar,
-            }}
-          >
-            {verdict.state === 'distorted' && (
-              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-            )}
-            {verdict.label}
+          <span className="font-mono text-[13px] font-bold" style={{ color: 'var(--text)' }}>
+            {score} / 100
           </span>
         </div>
 
         <div
-          role="progressbar"
-          aria-label="Accuracy score"
-          aria-valuenow={clampedScore}
-          aria-valuemin={0}
-          aria-valuemax={100}
           className="h-1.5 w-full overflow-hidden rounded-full"
-          style={{ backgroundColor: 'var(--border)' }}
+          style={{ backgroundColor: '#ECE8DF' }}
         >
           <div
             className="h-full rounded-full transition-all"
             style={{
-              width: `${clampedScore}%`,
+              width: `${score}%`,
               backgroundColor: verdict.colorVar,
             }}
           />
         </div>
       </div>
 
-      {/* Missing Points */}
-      <section aria-label="Missing points" className="space-y-2">
-        <h3
-          className="m-0 text-[11px] font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--muted)' }}
-        >
-          Missing Points
-        </h3>
-
-        {output.missing_points.length > 0 ? (
-          <ul
-            className="m-0 list-disc space-y-1.5 pl-5 text-sm leading-relaxed"
-            style={{ color: 'var(--text)' }}
-          >
-            {output.missing_points.map((point, idx) => (
-              <li key={`${idx}-${point.slice(0, 24)}`}>{point}</li>
+      {/* Feedback / Missing Points */}
+      <div className="text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>
+        {output.missing_points.length === 0 ? (
+          <p className="m-0">No major omissions flagged. Your explanation is well grounded.</p>
+        ) : (
+          <ul className="m-0 list-disc space-y-1 pl-5">
+            {output.missing_points.map((pt, idx) => (
+              <li key={`${idx}-${pt.slice(0, 16)}`}>{pt}</li>
             ))}
           </ul>
-        ) : (
-          <p className="m-0 text-xs italic" style={{ color: 'var(--muted)' }}>
-            No major omissions flagged
-          </p>
         )}
-      </section>
-
-      {/* Verbatim Evidence + Citation Pill */}
-      <section aria-label="Verbatim evidence" className="space-y-1">
-        <h3
-          className="m-0 text-[11px] font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--muted)' }}
-        >
-          Verbatim Evidence
-        </h3>
-        <VerbatimQuoteBlock quote={output.verbatim_evidence} citation={output.citation} />
-      </section>
-
-      {/* Footer: Pin button + Metrics micro-chip */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        <button
-          type="button"
-          aria-pressed={isPinned}
-          title={pinTooltip}
-          onClick={() => onTogglePin(message.id)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-            verdict.pinMuted && !isPinned ? 'opacity-60 hover:opacity-85' : 'hover:bg-black/[0.02]'
-          }`}
-          style={
-            isPinned
-              ? {
-                  backgroundColor: verdict.pinMuted ? 'var(--rust-tint)' : 'var(--forest-tint)',
-                  borderColor: verdict.pinMuted ? 'var(--rust)' : 'var(--forest)',
-                  color: verdict.pinMuted ? 'var(--rust)' : 'var(--forest-dark)',
-                }
-              : {
-                  backgroundColor: 'var(--bg)',
-                  borderColor: 'var(--border)',
-                  color: verdict.pinMuted ? 'var(--muted)' : 'var(--text)',
-                }
-          }
-        >
-          {isPinned ? (
-            <>
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Pinned ✓</span>
-            </>
-          ) : (
-            <>
-              <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Pin to Pass 3 Notes</span>
-            </>
-          )}
-        </button>
-
-        <MetricsMicroChip metrics={metrics} />
       </div>
+
+      {/* Warm parchment Original Paper Evidence block */}
+      <div
+        className="space-y-2 rounded-lg border-l-[3px] px-4 py-3"
+        style={{
+          backgroundColor: preferences.highlightExcerpts ? 'var(--parchment)' : 'var(--bg)',
+          borderLeftColor: 'var(--forest)',
+        }}
+      >
+        <p className="m-0 text-[11px] font-semibold" style={{ color: 'var(--muted)' }}>
+          Original Paper Evidence
+        </p>
+        <blockquote className="m-0 text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>
+          &ldquo;{output.verbatim_evidence}&rdquo;
+        </blockquote>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+          <span className="font-mono" style={{ color: 'var(--muted)' }}>
+            {evMeta}
+          </span>
+          <button
+            type="button"
+            onClick={() => onTogglePin(message.id)}
+            className="inline-flex items-center gap-1 font-semibold transition-colors hover:underline"
+            style={{ color: isPinned ? 'var(--forest)' : 'var(--forest-hover)' }}
+          >
+            {isPinned ? (
+              <>
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                Saved to Study Notes
+              </>
+            ) : (
+              'Save to Study Notes'
+            )}
+          </button>
+        </div>
+      </div>
+
+      <MetricsMicroChip metrics={metrics} />
     </article>
   );
 }

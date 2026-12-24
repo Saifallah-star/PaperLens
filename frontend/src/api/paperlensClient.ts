@@ -1,4 +1,6 @@
 import type {
+  AgentMessageStreamRequest,
+  AgentStreamHandlers,
   ConnectionLogEntry,
   HealthResponse,
   PaperLensTransport,
@@ -403,6 +405,155 @@ export function createHttpPaperLensClient(options: HttpClientOptions): PaperLens
         isJsonBody: true,
         signal: reqOptions?.signal,
       });
+    },
+
+    async streamAgentMessage(
+      payload: AgentMessageStreamRequest,
+      handlers: AgentStreamHandlers,
+      signal?: AbortSignal,
+    ) {
+      const endpoint = '/agent/message/stream';
+      const url = `${normalizedBaseUrl}${endpoint}`;
+      const startedAt = Date.now();
+      const headers = new Headers();
+      headers.set('ngrok-skip-browser-warning', 'true');
+      headers.set('Content-Type', 'application/json');
+      headers.set('Accept', 'text/event-stream');
+
+      const emitStreamLog = (status: number | null, ok: boolean, detail?: string) => {
+        if (!options.onLog) return;
+        options.onLog({
+          id: createId('log'),
+          timestamp: new Date().toISOString(),
+          method: 'POST',
+          endpoint,
+          status,
+          latencyMs: Math.max(0, Math.round(Date.now() - startedAt)),
+          ok,
+          detail,
+        });
+      };
+
+      let response: Response;
+      try {
+        response = await fetchFn(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+          credentials: 'omit',
+          signal,
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw new PaperLensApiError('Request aborted.', { code: 'ABORTED' });
+        }
+        const message =
+          err instanceof Error ? err.message : 'Unable to reach PaperLens backend.';
+        emitStreamLog(null, false, message);
+        throw new PaperLensApiError(
+          'Could not connect to the backend. Check the ngrok URL in Backend Settings or enable Demo Mode.',
+          { code: 'NETWORK' },
+        );
+      }
+
+      if (!response.ok) {
+        const rawText = await response.text();
+        const detail =
+          parseFastApiDetail(rawText) ?? `Request failed with HTTP ${response.status}.`;
+        emitStreamLog(response.status, false, detail);
+        throw new PaperLensApiError(detail, { status: response.status, code: 'HTTP' });
+      }
+
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('text/html')) {
+        const msg =
+          'Received HTML instead of an SSE stream. Check your ngrok URL or browser warning header.';
+        emitStreamLog(response.status, false, msg);
+        throw new PaperLensApiError(msg, { status: response.status, code: 'INTERSTITIAL' });
+      }
+
+      if (!response.body) {
+        const msg = 'Streaming response body is unavailable in this browser.';
+        emitStreamLog(response.status, false, msg);
+        throw new PaperLensApiError(msg, { status: response.status, code: 'INVALID_RESPONSE' });
+      }
+
+      emitStreamLog(response.status, true);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      const dispatchFrame = (rawFrame: string) => {
+        const trimmed = rawFrame.trim();
+        if (!trimmed) return;
+        let eventName = 'message';
+        const dataLines: string[] = [];
+        for (const line of trimmed.split(/\r?\n/)) {
+          if (line.startsWith('event:')) {
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith('data:')) {
+            dataLines.push(line.slice(5).trim());
+          }
+        }
+        if (dataLines.length === 0) return;
+        let data: unknown;
+        try {
+          data = JSON.parse(dataLines.join('\n'));
+        } catch {
+          return;
+        }
+        switch (eventName) {
+          case 'meta':
+            handlers.onMeta?.(data as Parameters<NonNullable<AgentStreamHandlers['onMeta']>>[0]);
+            break;
+          case 'status':
+            handlers.onStatus?.(
+              data as Parameters<NonNullable<AgentStreamHandlers['onStatus']>>[0],
+            );
+            break;
+          case 'token':
+            handlers.onToken?.(data as Parameters<NonNullable<AgentStreamHandlers['onToken']>>[0]);
+            break;
+          case 'card':
+            handlers.onCard?.(data as Parameters<NonNullable<AgentStreamHandlers['onCard']>>[0]);
+            break;
+          case 'suggestions':
+            handlers.onSuggestions?.(
+              data as Parameters<NonNullable<AgentStreamHandlers['onSuggestions']>>[0],
+            );
+            break;
+          case 'error':
+            handlers.onError?.(data as Parameters<NonNullable<AgentStreamHandlers['onError']>>[0]);
+            break;
+          case 'done':
+            handlers.onDone?.(data as Parameters<NonNullable<AgentStreamHandlers['onDone']>>[0]);
+            break;
+        }
+      };
+
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split(/\r?\n\r?\n/);
+          buffer = frames.pop() ?? '';
+          for (const frame of frames) {
+            dispatchFrame(frame);
+          }
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) {
+          dispatchFrame(buffer);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw new PaperLensApiError('Request aborted.', { code: 'ABORTED' });
+        }
+        throw err;
+      } finally {
+        reader.releaseLock();
+      }
     },
   };
 }

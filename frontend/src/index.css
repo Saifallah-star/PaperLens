@@ -1,51 +1,43 @@
 @import "tailwindcss";
 
 :root {
-  /* Core PaperLens editorial neutrals (90%+ of visible surface area) */
-  --bg: #FFFDF9;
+  /* Neutrals — Subframe PaperLens Palette */
+  --bg: #FAF9F6;
   --surface: #FFFFFF;
-  --sidebar-bg: #F8F6F2;
-  --border: #E8E2D8;
-  --text: #2E2219;
-  --muted: #6B5A4C;
+  --sidebar-bg: #F5F3EE;
+  --parchment: #F7F3EA;
+  --dropzone-bg: #F3F0E8;
+  --border: #E7E3DA;
+  --border-dashed: #D8D2C6;
+  --text: #282D2A;
+  --muted: #5E6460;
 
-  /* Minimal brand accents */
-  --forest: #2F5D50;
-  --forest-dark: #1F4037;
+  /* Brand Accents */
+  --forest: #234E42;
+  --forest-dark: #1B3D34;
+  --forest-hover: #36715E;
+  --forest-tint: #E8EFE9;
   --oak: #9A6338;
 
-  /* Strict semantic accents (pills, thin bars, subtle quote tints only) */
-  --amber: #D9A441;
-  --amber-tint: rgba(217, 164, 65, 0.12);
+  /* Strict Semantic Accents */
+  --amber: #C88A2E;
+  --amber-tint: #FCF4E3;
   --rust: #A64B35;
-  --rust-tint: rgba(166, 75, 53, 0.08);
-  --forest-tint: rgba(47, 93, 80, 0.09);
+  --rust-tint: #FBEFEE;
+  --rust-border: #E8C5C1;
 
-  /* Dark forest terminal tokens (strictly confined to Backend Settings log block) */
+  /* Optional dark forest terminal (strictly inside Backend Settings modal) */
   --terminal-bg: #1B2E28;
   --terminal-border: #2F5D50;
   --terminal-text: #F3E5C8;
 
-  /* Elevation & Typography */
-  --shadow-floating: 0 4px 20px rgba(46, 34, 25, 0.05);
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  /* Typography */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
 
-@theme inline {
-  --color-paper-bg: var(--bg);
-  --color-paper-surface: var(--surface);
-  --color-paper-sidebar: var(--sidebar-bg);
-  --color-paper-border: var(--border);
-  --color-paper-ink: var(--text);
-  --color-paper-muted: var(--muted);
-  --color-paper-forest: var(--forest);
-  --color-paper-forest-dark: var(--forest-dark);
-  --color-paper-oak: var(--oak);
-  --color-paper-amber: var(--amber);
-  --color-paper-rust: var(--rust);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
+  /* Elevation */
+  --shadow-floating: 0 4px 20px rgba(40, 45, 42, 0.06);
 }
 
 @layer base {
@@ -54,7 +46,6 @@
   #root {
     height: 100%;
     margin: 0;
-    padding: 0;
     background-color: var(--bg);
     color: var(--text);
     font-family: var(--font-sans);
@@ -62,14 +53,16 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  button,
-  [role="button"] {
-    cursor: pointer;
+  * {
+    border-color: var(--border);
   }
 
-  button:disabled,
-  [role="button"][aria-disabled="true"] {
-    cursor: not-allowed;
+  button,
+  [role="button"],
+  input,
+  textarea,
+  select {
+    font-family: inherit;
   }
 
   :focus-visible {
@@ -78,11 +71,19 @@
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
 .paperlens-wordmark {
+  font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1;
-  user-select: none;
 }
 
 .paperlens-floating-shadow {
@@ -96,36 +97,40 @@
   font-family: var(--font-mono);
 }
 
-/* Desktop fine-pointer hover/focus reveal for sidebar notebook actions */
-.paperlens-desktop-hover-actions {
-  opacity: 1;
-  transition: opacity 120ms ease;
+/* Sidebar notebook row actions: hover/focus on fine pointers, persistent button on touch/mobile */
+.sidebar-item-hover-actions {
+  display: none;
 }
 
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .paperlens-desktop-hover-actions {
+.sidebar-item-touch-trigger {
+  display: inline-flex;
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .sidebar-item-hover-actions {
+    display: flex;
     opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease;
   }
 
-  .paperlens-notebook-row:hover .paperlens-desktop-hover-actions,
-  .paperlens-notebook-row:focus-within .paperlens-desktop-hover-actions {
+  .sidebar-item-row:hover .sidebar-item-hover-actions,
+  .sidebar-item-row:focus-within .sidebar-item-hover-actions {
     opacity: 1;
+    pointer-events: auto;
   }
-}
 
-/* Persistent touch-friendly action trigger on <1024px and coarse-pointer devices */
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .paperlens-touch-action-trigger {
+  .sidebar-item-touch-trigger {
     display: none;
   }
 }
 
-@media (hover: none), (pointer: coarse) {
-  .paperlens-desktop-hover-actions {
-    display: none;
-  }
-
-  .paperlens-touch-action-trigger {
-    display: inline-flex;
-  }
+/* Composer gentle bottom fade */
+.composer-bottom-fade {
+  background: linear-gradient(
+    to top,
+    var(--bg) 72%,
+    rgba(250, 249, 246, 0.88) 88%,
+    rgba(250, 249, 246, 0) 100%
+  );
 }
