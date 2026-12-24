@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BookOpen, FileText, Menu, PanelLeftOpen, Pencil } from 'lucide-react';
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
 import { formatPaperChipLabel, getCompletedPassCount } from '../utils/notebook';
+import { ExportDropdown } from './ExportDropdown';
 import { Wordmark } from './Wordmark';
 
 export function TopHeaderBar() {
@@ -170,6 +171,7 @@ export function TopHeaderBar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        <ExportDropdown notebook={activeNotebook} />
         <button
           type="button"
           onClick={() => setRightDrawerOpen(!rightDrawerOpen)}
