@@ -288,8 +288,8 @@ export function BackendSettingsModal() {
                   type="button"
                   disabled={isTesting}
                   onClick={handleTestConnection}
-                  className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-50"
-                  style={{ backgroundColor: 'var(--forest)' }}
+                  className="pl-press inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                  style={{ backgroundColor: 'var(--forest)', color: 'var(--forest-contrast)' }}
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${isTesting ? 'animate-spin' : ''}`}

@@ -120,8 +120,8 @@ export function PaperReplacementModal() {
             ref={primaryButtonRef}
             type="button"
             onClick={() => resolvePaperReplacement('new_notebook')}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white transition-colors"
-            style={{ backgroundColor: 'var(--forest)' }}
+            className="pl-press inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold"
+            style={{ backgroundColor: 'var(--forest)', color: 'var(--forest-contrast)' }}
           >
             <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
             Start New Notebook with this Paper (Recommended)
@@ -130,7 +130,7 @@ export function PaperReplacementModal() {
           <button
             type="button"
             onClick={() => resolvePaperReplacement('replace_current')}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-colors hover:bg-white"
+            className="pl-hover-surface inline-flex w-full items-center justify-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-colors"
             style={{
               backgroundColor: 'var(--surface)',
               borderColor: 'var(--border)',

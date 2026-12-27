@@ -133,8 +133,8 @@ export function EmptyWorkspaceState() {
           type="button"
           disabled={isLocked}
           onClick={() => fileInputRef.current?.click()}
-          className="pl-press mt-5 inline-flex items-center justify-center rounded-[9px] px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-[#36715E] disabled:opacity-50"
-          style={{ backgroundColor: 'var(--forest)' }}
+          className="pl-press mt-5 inline-flex items-center justify-center rounded-[9px] px-5 py-2.5 text-[13px] font-semibold disabled:opacity-50"
+          style={{ backgroundColor: 'var(--forest)', color: 'var(--forest-contrast)' }}
         >
           Choose PDF
         </button>

@@ -81,6 +81,7 @@ describe('storage persistence seam', () => {
       baseUrl: '',
       demoMode: false,
       autoPinAccurateAnswers: true,
+      theme: 'dark',
       recentLogs: [],
     });
 

@@ -173,7 +173,7 @@ export function StudyPreferencesModal({
             type="button"
             onClick={onClose}
             aria-label="Close Study Preferences"
-            className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#F5F3EE]"
+            className="pl-hover-surface flex h-8 w-8 items-center justify-center rounded-full transition-colors"
             style={{ color: 'var(--muted)' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -291,8 +291,8 @@ export function StudyPreferencesModal({
               onSave(draft);
               onClose();
             }}
-            className="rounded-[9px] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#36715E]"
-            style={{ backgroundColor: 'var(--forest)' }}
+            className="pl-press rounded-[9px] px-4 py-2 text-[13px] font-semibold"
+            style={{ backgroundColor: 'var(--forest)', color: 'var(--forest-contrast)' }}
           >
             Save Preferences
           </button>

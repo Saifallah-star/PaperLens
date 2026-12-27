@@ -19,14 +19,10 @@ export interface UserMessageBubbleProps {
 
 export function UserMessageBubble({ message }: UserMessageBubbleProps) {
   return (
-    <div className="animate-fade-up flex justify-end">
+    <div className="animate-cloud-pop flex justify-end">
       <div
-        className="max-w-[78%] rounded-2xl border px-4 py-2.5 text-sm leading-relaxed"
-        style={{
-          backgroundColor: 'var(--sidebar-bg)',
-          borderColor: 'var(--border)',
-          color: 'var(--text)',
-        }}
+        className="pl-cloud-user max-w-[78%] px-4 py-3 text-sm leading-relaxed"
+        style={{ color: 'var(--text)' }}
       >
         {message.kind === 'user_pass1' && (
           <p className="m-0 font-medium">{message.label}</p>

@@ -144,8 +144,8 @@ export function PaperPickerPanel({
                 }
                 fileInputRef.current?.click();
               }}
-              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-50"
-              style={{ backgroundColor: 'var(--forest)' }}
+              className="pl-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+              style={{ backgroundColor: 'var(--forest)', color: 'var(--forest-contrast)' }}
             >
               <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
               {inFlight?.operation === 'upload' ? 'Indexing PDF...' : 'Choose PDF'}

@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Menu } from 'lucide-react';
-import { useUiShell, useWorkspaceNotebooks } from '../store/useWorkspaceStore';
+import { BookOpen, Menu, Moon, Sun } from 'lucide-react';
+import {
+  useSettingsConnection,
+  useUiShell,
+  useWorkspaceNotebooks,
+} from '../store/useWorkspaceStore';
 import { useStudyUi } from '../store/StudyUiContext';
 import { ExportDropdown } from './ExportDropdown';
 
 export function TopHeaderBar() {
+  const { theme, toggleTheme } = useSettingsConnection();
   const { isDesktop, setMobileSidebarOpen, setRightDrawerOpen } = useUiShell();
   const { openStudyPrefs } = useStudyUi();
   const { activeNotebook, rightDrawerOpen, renameNotebook, setActivePass, inFlight } =
@@ -56,8 +61,8 @@ export function TopHeaderBar() {
   if (!hasPaper) {
     return (
       <header
-        className="flex h-14 shrink-0 items-center justify-between px-5"
-        style={{ backgroundColor: 'var(--bg)' }}
+        className="flex h-14 shrink-0 items-center justify-between px-5 backdrop-blur-md"
+        style={{ backgroundColor: 'transparent' }}
       >
         <div>
           {!isDesktop && (
@@ -65,25 +70,45 @@ export function TopHeaderBar() {
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Open sidebar"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-black/5"
+              className="pl-hover-surface inline-flex h-9 w-9 items-center justify-center rounded-lg"
               style={{ color: 'var(--muted)' }}
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => openStudyPrefs()}
-          className="inline-flex items-center rounded-[9px] border px-3 py-1.5 text-[12px] font-medium transition-colors hover:bg-[#F5F3EE]"
-          style={{
-            backgroundColor: 'var(--surface)',
-            borderColor: 'var(--border)',
-            color: 'var(--text)',
-          }}
-        >
-          Study Preferences
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle color theme"
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="pl-press pl-hover-surface inline-flex h-8 w-8 items-center justify-center rounded-[9px] border"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--border)',
+              color: 'var(--text)',
+            }}
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => openStudyPrefs()}
+            className="pl-press pl-hover-surface inline-flex items-center rounded-[9px] border px-3 py-1.5 text-[12px] font-medium"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--border)',
+              color: 'var(--text)',
+            }}
+          >
+            Study Preferences
+          </button>
+        </div>
       </header>
     );
   }
@@ -96,9 +121,9 @@ export function TopHeaderBar() {
 
   return (
     <header
-      className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-5"
+      className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-5 backdrop-blur-md"
       style={{
-        backgroundColor: 'var(--bg)',
+        backgroundColor: 'var(--sidebar-bg)',
         borderColor: 'var(--border)',
       }}
     >
@@ -109,7 +134,7 @@ export function TopHeaderBar() {
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="Open sidebar"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-black/5"
+            className="pl-hover-surface inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
             style={{ color: 'var(--muted)' }}
           >
             <Menu className="h-4 w-4" aria-hidden="true" />
@@ -199,17 +224,35 @@ export function TopHeaderBar() {
         })}
       </nav>
 
-      {/* Right: Sources & Notes / Sources open + Export */}
+      {/* Right: Theme toggle + Sources & Notes / Sources open + Export */}
       <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label="Toggle color theme"
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="pl-press pl-hover-surface inline-flex h-8 w-8 items-center justify-center rounded-[9px] border"
+          style={{
+            backgroundColor: 'var(--surface)',
+            borderColor: 'var(--border)',
+            color: 'var(--text)',
+          }}
+        >
+          {theme === 'dark' ? (
+            <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
         <button
           type="button"
           onClick={() => setRightDrawerOpen(!rightDrawerOpen)}
           aria-expanded={rightDrawerOpen}
-          className="inline-flex items-center gap-1.5 rounded-[9px] border px-3 py-1.5 text-[12px] font-semibold transition-colors"
+          className="pl-press inline-flex items-center gap-1.5 rounded-[9px] border px-3 py-1.5 text-[12px] font-semibold"
           style={{
             backgroundColor: rightDrawerOpen ? 'var(--forest)' : 'var(--surface)',
             borderColor: rightDrawerOpen ? 'var(--forest)' : 'var(--border)',
-            color: rightDrawerOpen ? '#FFFFFF' : 'var(--text)',
+            color: rightDrawerOpen ? 'var(--forest-contrast)' : 'var(--text)',
           }}
         >
           <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />

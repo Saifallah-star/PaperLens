@@ -247,8 +247,8 @@ export function Pass1Card({ message }: Pass1CardProps) {
             type="button"
             disabled={inFlight !== null}
             onClick={() => void sendAgentMessage(`Test me on ${firstRecSection}`)}
-            className="rounded-lg px-3.5 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#36715E] disabled:opacity-50"
-            style={{ backgroundColor: 'var(--forest)' }}
+            className="pl-press rounded-lg px-3.5 py-2 text-[12px] font-semibold disabled:opacity-50"
+            style={{ backgroundColor: 'var(--forest)', color: 'var(--forest-contrast)' }}
           >
             Start Guided Q&amp;A on {shortRec}
           </button>
@@ -260,7 +260,7 @@ export function Pass1Card({ message }: Pass1CardProps) {
                 `Explain ${output.prerequisites[0] ?? 'the key concepts'} first`,
               )
             }
-            className="rounded-lg border px-3.5 py-2 text-[12px] font-medium transition-colors hover:bg-white disabled:opacity-50"
+            className="pl-hover-surface rounded-lg border px-3.5 py-2 text-[12px] font-medium transition-colors disabled:opacity-50"
             style={{
               backgroundColor: 'var(--surface)',
               borderColor: 'var(--border)',

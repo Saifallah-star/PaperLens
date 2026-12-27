@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { ArrowUp, Paperclip, Square } from 'lucide-react';
+import { ArrowUp, Compass, MessageSquare, Paperclip, Square } from 'lucide-react';
 import {
   useSettingsConnection,
   useUiShell,
@@ -13,6 +13,7 @@ export function BottomComposer() {
   const {
     activeNotebook,
     inFlight,
+    setChatMode,
     uploadPaperFiles,
     submitPass2Answer,
     sendAgentMessage,
@@ -36,10 +37,14 @@ export function BottomComposer() {
     return null;
   }
 
+  const chatMode = activeNotebook.chatMode ?? 'guided';
   const draft = draftByChat[activeNotebook.id] ?? '';
-  const placeholder = pendingQuestion
-    ? 'Write your answer in your own words, or ask a follow-up question...'
-    : 'Ask about a passage, request a hint, or answer in your own words...';
+  const placeholder =
+    chatMode === 'open'
+      ? 'Ask any question about this paper (answers include page citations)...'
+      : pendingQuestion
+        ? 'Write your answer in your own words, or ask a follow-up question...'
+        : 'Say hello, ask about a passage, or start Pass 1 triage...';
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const files = event.target.files;
@@ -56,12 +61,17 @@ export function BottomComposer() {
 
     setDraftByChat((prev) => ({ ...prev, [activeNotebook.id]: '' }));
 
-    // Route direct answers to active Socratic question through grading unless asking for a hint/command or junk
+    if (chatMode === 'open') {
+      await sendAgentMessage(trimmed);
+      return;
+    }
+
+    // Route direct answers to active Socratic question through grading unless asking for a hint/command/greeting
     const looksLikeHintOrCommand =
       /\b(hint|clue|stuck|what is|what does|define|explain|illustrate|summarize|synthesize|pass\s*[123]|test me|quiz me|same\s+part|same\s+section|same\s+slice|ask\s+me\s+again|another\s+question|try\s+again|quiz\s+me\s+again|repeat|retest|stay\s+here|next\s+section|next\s+slice|next\s+part|move\s+on|move\s+to\s+the\s+next|continue|next\s+topic)\b|\?/i.test(
         trimmed,
       ) ||
-      /^[\s\W]*(what the fuck|wtf|fuck|shit|damn|asdf|qwerty|lol|hi|hey|hello)[\s\W]*$/i.test(
+      /^[\s\W]*(hi|hey|hello|yo|good\s+(morning|afternoon|evening)|thanks|thank\s+you|what the fuck|wtf|fuck|shit|damn|asdf|qwerty|lol)[\s\W]*$/i.test(
         trimmed,
       );
 
@@ -115,10 +125,52 @@ export function BottomComposer() {
 
         {hasPaper && (
           <>
-            {/* Exact Subframe single-line floating rounded pill composer */}
+            {/* Animated Guided Three-Pass / Open Paper Chat mode switch */}
+            <div className="flex items-center justify-center">
+              <div
+                role="group"
+                aria-label="Conversation mode"
+                className="inline-flex items-center gap-0.5 rounded-full border p-0.5 backdrop-blur-md"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  borderColor: 'var(--border)',
+                }}
+              >
+                <button
+                  type="button"
+                  disabled={isLocked}
+                  aria-pressed={chatMode === 'guided'}
+                  onClick={() => setChatMode('guided')}
+                  className="pl-press inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold disabled:opacity-50"
+                  style={{
+                    backgroundColor: chatMode === 'guided' ? 'var(--forest-tint)' : 'transparent',
+                    color: chatMode === 'guided' ? 'var(--forest)' : 'var(--muted)',
+                  }}
+                >
+                  <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                  Guided Three-Pass
+                </button>
+                <button
+                  type="button"
+                  disabled={isLocked}
+                  aria-pressed={chatMode === 'open'}
+                  onClick={() => setChatMode('open')}
+                  className="pl-press inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold disabled:opacity-50"
+                  style={{
+                    backgroundColor: chatMode === 'open' ? 'var(--forest-tint)' : 'transparent',
+                    color: chatMode === 'open' ? 'var(--forest)' : 'var(--muted)',
+                  }}
+                >
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  Open Paper Chat
+                </button>
+              </div>
+            </div>
+
+            {/* Floating glassmorphic pill composer */}
             <form
               onSubmit={handleSubmit}
-              className="animate-fade-up paperlens-floating-shadow flex items-center gap-2.5 rounded-[18px] border px-3 py-2.5 transition-shadow duration-200 focus-within:border-[#234E42]/45"
+              className="animate-cloud-pop paperlens-floating-shadow flex items-center gap-2.5 rounded-[20px] border px-3 py-2.5 backdrop-blur-xl transition-all duration-200 focus-within:border-[var(--forest)]"
               style={{
                 backgroundColor: 'var(--surface)',
                 borderColor: 'var(--border)',
@@ -137,9 +189,9 @@ export function BottomComposer() {
                 type="button"
                 disabled={isLocked}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors hover:bg-[#F5F3EE] disabled:opacity-50"
+                className="pl-press pl-hover-surface inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium disabled:opacity-50"
                 style={{
-                  backgroundColor: 'var(--bg)',
+                  backgroundColor: 'var(--sidebar-bg)',
                   borderColor: 'var(--border)',
                   color: 'var(--text)',
                 }}
@@ -160,7 +212,7 @@ export function BottomComposer() {
                   }))
                 }
                 placeholder={placeholder}
-                className="min-w-0 flex-1 border-0 bg-transparent px-1 text-[13.5px] outline-none placeholder:text-[#8B8F8B] disabled:opacity-55"
+                className="min-w-0 flex-1 border-0 bg-transparent px-1 text-[13.5px] outline-none placeholder:text-[var(--muted)] disabled:opacity-55"
                 style={{ color: 'var(--text)' }}
               />
 
@@ -170,7 +222,7 @@ export function BottomComposer() {
                   onClick={cancelInFlight}
                   aria-label="Stop streaming"
                   title="Stop"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border transition-colors"
+                  className="pl-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border"
                   style={{
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--rust)',
@@ -184,8 +236,11 @@ export function BottomComposer() {
                   type="submit"
                   disabled={isLocked || draft.trim().length === 0}
                   aria-label="Send"
-                  className="pl-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white hover:bg-[#36715E] disabled:opacity-40"
-                  style={{ backgroundColor: 'var(--forest)' }}
+                  className="pl-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] disabled:opacity-40"
+                  style={{
+                    backgroundColor: 'var(--forest)',
+                    color: 'var(--forest-contrast)',
+                  }}
                 >
                   <ArrowUp className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -193,8 +248,9 @@ export function BottomComposer() {
             </form>
 
             <p className="m-0 text-center text-[11px]" style={{ color: 'var(--muted)' }}>
-              Citations link directly to passages in your paper. Asking for a hint does not affect
-              your score.
+              {chatMode === 'open'
+                ? 'Open Paper Chat answers directly with page citations. Request Pass 1, 2, or 3 anytime.'
+                : 'Citations link directly to passages in your paper. Asking for a hint does not affect your score.'}
             </p>
           </>
         )}

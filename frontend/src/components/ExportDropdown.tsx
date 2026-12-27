@@ -81,7 +81,7 @@ export function ExportDropdown({ notebook }: ExportDropdownProps) {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         title={exportable ? 'Export study notebook' : 'Nothing to export yet'}
-        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-white disabled:opacity-45"
+        className="pl-hover-surface inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-45"
         style={{
           backgroundColor: open ? 'var(--forest-tint)' : 'var(--surface)',
           borderColor: open ? 'var(--forest)' : 'var(--border)',
@@ -112,7 +112,7 @@ export function ExportDropdown({ notebook }: ExportDropdownProps) {
             type="button"
             role="menuitem"
             onClick={handleExportMarkdown}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-black/[0.04]"
+            className="pl-hover-surface flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
             style={{ color: 'var(--text)' }}
           >
             <FileText
@@ -126,7 +126,7 @@ export function ExportDropdown({ notebook }: ExportDropdownProps) {
             type="button"
             role="menuitem"
             onClick={handleExportJson}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-black/[0.04]"
+            className="pl-hover-surface flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
             style={{ color: 'var(--text)' }}
           >
             <FileJson

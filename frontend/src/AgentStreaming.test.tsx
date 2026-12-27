@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { AgentMessageTurn } from './components/AgentMessageTurn';
 import { createHttpPaperLensClient } from './api/paperlensClient';
 import { App } from './App';
 
@@ -109,11 +110,113 @@ describe('Hybrid Agent Orchestrator & SSE Streaming', () => {
       expect(screen.queryByText(/Distortion Detected/i)).not.toBeInTheDocument();
     });
 
-    // 4. Junk input -> calm redirect (no fabricated nuggets)
+    // 4. Junk input -> calm academic redirect (no fabricated nuggets)
     await user.type(coachInput, 'what the fuck');
     await user.click(screen.getByRole('button', { name: /^Send$/i }));
     await waitFor(() => {
-      expect(screen.getByText(/That message does not match the current paper/i)).toBeInTheDocument();
+      expect(screen.getByText(/stay focused on the paper/i)).toBeInTheDocument();
     });
+  });
+
+  it('defaults to dark mode, toggles and persists light mode, and handles greetings in Guided and Open modes', async () => {
+    const user = userEvent.setup();
+    render(<App fetchImpl={vi.fn<typeof fetch>()} demoDelayMs={0} />);
+
+    // Dark mode default
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    // Toggle to light mode and verify persistence
+    await user.click(screen.getByRole('button', { name: /Toggle color theme/i }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(JSON.parse(window.localStorage.getItem('paperlens.settings.v1') ?? '{}').theme).toBe(
+      'light',
+    );
+
+    // Enter Demo Mode
+    await user.click(screen.getByRole('button', { name: /Try Demo Mode/i }));
+    const coachInput = await screen.findByRole('textbox', { name: /Ask PaperLens coach/i });
+
+    // Greeting should receive polite academic tutor reply (not off-topic rejection)
+    await user.type(coachInput, 'hi');
+    await user.click(screen.getByRole('button', { name: /^Send$/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/ready for Guided Three-Pass study/i)).toBeInTheDocument();
+    });
+
+    // Switch to Open Paper Chat mode and verify grounded answer with citation
+    await user.click(screen.getByRole('button', { name: /Open Paper Chat/i }));
+    expect(screen.getByRole('button', { name: /Open Paper Chat/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.type(coachInput, 'Why divide by sqrt(d_k)?');
+    await user.click(screen.getByRole('button', { name: /^Send$/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/softmax\(Q K\^T \/ sqrt\(d_k\)\) V/i)).toBeInTheDocument();
+    });
+  });
+
+  it('sends mode and truncated sliding-window history in streamAgentMessage', async () => {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            'event: done\ndata: {"session_state":{"stage":"uploaded","covered_sections":[],"pending_question":null,"verified_notes":[]}}\n\n',
+          ),
+        );
+        controller.close();
+      },
+    });
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+    );
+
+    const client = createHttpPaperLensClient({
+      baseUrl: 'https://demo.ngrok-free.dev',
+      fetchImpl: fetchMock,
+    });
+    await client.streamAgentMessage(
+      {
+        paper_id: 'attention_is_all_you_need',
+        message: 'Explain scaling',
+        mode: 'open',
+        history: [{ role: 'user', content: 'hi' }],
+        session_state: {
+          stage: 'uploaded',
+          covered_sections: [],
+          pending_question: null,
+          verified_notes: [],
+        },
+      },
+      {},
+    );
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body ?? '{}'));
+    expect(body.mode).toBe('open');
+    expect(body.history).toEqual([{ role: 'user', content: 'hi' }]);
+  });
+
+  it('renders floating thinking cloud with typing indicator while streaming before first token', () => {
+    render(
+      <AgentMessageTurn
+        message={{
+          id: 'm1',
+          createdAt: new Date().toISOString(),
+          kind: 'assistant_agent',
+          isStreaming: true,
+        }}
+        isPinned={false}
+        onTogglePin={vi.fn()}
+        onChipClick={vi.fn()}
+        chipsDisabled={false}
+      />,
+    );
+    const cloud = screen.getByTestId('thinking-cloud');
+    expect(cloud).toHaveTextContent('Thinking...');
+    expect(cloud.querySelectorAll('.pl-typing-dot')).toHaveLength(3);
   });
 });

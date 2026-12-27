@@ -107,7 +107,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
           type="button"
           onClick={() => setRightDrawerOpen(false)}
           aria-label="Close Sources & Notes"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#F5F3EE]"
+          className="pl-hover-surface inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors"
           style={{ color: 'var(--muted)' }}
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -164,7 +164,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
                     type="button"
                     disabled={isLocked}
                     onClick={() => handleSectionClick(section)}
-                    className="w-full rounded-xl border p-3 text-left transition-colors hover:bg-[#FAF9F6] disabled:opacity-50"
+                    className="pl-hover-surface w-full rounded-xl border p-3 text-left transition-colors disabled:opacity-50"
                     style={{
                       backgroundColor: 'var(--bg)',
                       borderColor: 'var(--border)',
@@ -239,8 +239,8 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
                     type="button"
                     disabled={isLocked}
                     onClick={() => void sendAgentMessage('Illustrate this paper')}
-                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                    style={{ backgroundColor: 'var(--forest)' }}
+                    className="pl-press rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                    style={{ backgroundColor: 'var(--forest)', color: 'var(--forest-contrast)' }}
                   >
                     Generate Overview
                   </button>
@@ -269,7 +269,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
                   'text/markdown;charset=utf-8',
                 );
               }}
-              className="flex w-full items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors hover:bg-[#FAF9F6] disabled:opacity-45"
+              className="pl-hover-surface flex w-full items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors disabled:opacity-45"
               style={{
                 backgroundColor: 'var(--surface)',
                 borderColor: 'var(--border)',
@@ -290,7 +290,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
                   'application/json;charset=utf-8',
                 );
               }}
-              className="flex w-full items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors hover:bg-[#FAF9F6] disabled:opacity-45"
+              className="pl-hover-surface flex w-full items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors disabled:opacity-45"
               style={{
                 backgroundColor: 'var(--surface)',
                 borderColor: 'var(--border)',

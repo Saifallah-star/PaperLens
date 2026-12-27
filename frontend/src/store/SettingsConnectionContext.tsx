@@ -23,6 +23,7 @@ import type {
   InFlightState,
   PaperLensTransport,
   SettingsStorageEnvelope,
+  ThemeMode,
   WorkspaceMode,
 } from '../types/paperlens';
 import { MAX_CONNECTION_LOGS, loadWorkspace, saveSettings } from '../utils/storage';
@@ -51,6 +52,9 @@ export interface SettingsConnectionContextValue {
   addIndexedPaper: (paperId: string) => void;
   setDemoMode: (enabled: boolean) => void;
   setAutoPinAccurateAnswers: (enabled: boolean) => void;
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+  toggleTheme: () => void;
   clearLogs: () => void;
   dismissStorageNotice: () => void;
   reportStorageNotice: (message: string) => void;
@@ -411,6 +415,40 @@ export function SettingsConnectionProvider({
     [persistSettings],
   );
 
+  const theme: ThemeMode = settings.theme === 'light' ? 'light' : 'dark';
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = theme;
+    }
+  }, [theme]);
+
+  const setTheme = useCallback(
+    (nextTheme: ThemeMode) => {
+      setSettings((prev) => {
+        const next: SettingsStorageEnvelope = {
+          ...prev,
+          theme: nextTheme,
+        };
+        persistSettings(next);
+        return next;
+      });
+    },
+    [persistSettings],
+  );
+
+  const toggleTheme = useCallback(() => {
+    setSettings((prev) => {
+      const nextTheme: ThemeMode = prev.theme === 'light' ? 'dark' : 'light';
+      const next: SettingsStorageEnvelope = {
+        ...prev,
+        theme: nextTheme,
+      };
+      persistSettings(next);
+      return next;
+    });
+  }, [persistSettings]);
+
   const clearLogs = useCallback(() => {
     setSettings((prev) => {
       const next: SettingsStorageEnvelope = {
@@ -441,6 +479,9 @@ export function SettingsConnectionProvider({
       addIndexedPaper,
       setDemoMode,
       setAutoPinAccurateAnswers,
+      theme,
+      setTheme,
+      toggleTheme,
       clearLogs,
       dismissStorageNotice,
       reportStorageNotice,
@@ -463,6 +504,9 @@ export function SettingsConnectionProvider({
       addIndexedPaper,
       setDemoMode,
       setAutoPinAccurateAnswers,
+      theme,
+      setTheme,
+      toggleTheme,
       clearLogs,
       dismissStorageNotice,
       reportStorageNotice,

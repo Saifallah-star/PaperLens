@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { PaperLensApiError } from '../api/paperlensClient';
 import type {
+  AgentHistoryTurn,
   AgentSessionStatePayload,
   AgentStage,
   AssistantAgentMessage,
@@ -20,6 +21,7 @@ import type {
   AssistantPass3Message,
   CachedPaperMetadata,
   ChatMessage,
+  ChatMode,
   Difficulty,
   InFlightOperation,
   InFlightState,
@@ -99,6 +101,7 @@ export interface WorkspaceNotebookContextValue {
   updateNotebook: (chatId: string, updater: (nb: StudyNotebook) => StudyNotebook) => void;
   deleteNotebook: (chatId: string) => void;
   setActivePass: (pass: PassNumber) => void;
+  setChatMode: (mode: ChatMode) => void;
   cachePaperMetadata: (meta: CachedPaperMetadata) => void;
 
   // Paper upload, indexed paper selection & replacement
@@ -1183,6 +1186,36 @@ export function WorkspaceNotebookProvider({
         openSettingsModal();
         return false;
       }
+      const history: AgentHistoryTurn[] = notebook.messages
+        .map((m): AgentHistoryTurn | null => {
+          if (m.kind === 'user_agent') {
+            return { role: 'user', content: m.text };
+          }
+          if (m.kind === 'user_pass2_answer') {
+            return { role: 'user', content: m.studentAnswer };
+          }
+          if (m.kind === 'assistant_agent') {
+            const combined = [m.introText, m.proseText, m.nextStepText]
+              .map((s) => (s ?? '').trim())
+              .filter(Boolean)
+              .join('\n');
+            if (!combined) return null;
+            return { role: 'assistant', content: combined };
+          }
+          if (m.kind === 'assistant_pass2_question') {
+            return { role: 'assistant', content: m.output.question };
+          }
+          return null;
+        })
+        .filter((t): t is AgentHistoryTurn => t !== null)
+        .slice(-12)
+        .map((t) => ({
+          role: t.role,
+          content: t.content.length > 600 ? `${t.content.slice(0, 597).trimEnd()}...` : t.content,
+        }));
+
+      const chatMode: ChatMode = notebook.chatMode ?? 'guided';
+
       const isStillCurrent = () => inFlightRef.current?.requestId === currentRequestId;
       let receivedAnyContent = false;
       try {
@@ -1190,6 +1223,8 @@ export function WorkspaceNotebookProvider({
           {
             paper_id: notebook.paperId,
             message: trimmed,
+            mode: chatMode,
+            history,
             preferred_section: null,
             preferred_difficulty: null,
             session_state: sessionState,
@@ -1390,6 +1425,18 @@ export function WorkspaceNotebookProvider({
     ],
   );
 
+  const setChatMode = useCallback(
+    (nextMode: ChatMode) => {
+      const chatId = workspaceRef.current.activeChatId;
+      updateNotebook(chatId, (nb) => ({
+        ...nb,
+        chatMode: nextMode,
+        updatedAt: new Date().toISOString(),
+      }));
+    },
+    [updateNotebook],
+  );
+
   const cancelInFlight = useCallback(() => {
     const current = inFlightRef.current;
     if (!current) return;
@@ -1432,6 +1479,7 @@ export function WorkspaceNotebookProvider({
       updateNotebook,
       deleteNotebook,
       setActivePass,
+      setChatMode,
       cachePaperMetadata,
       uploadPaperFiles,
       selectIndexedPaper,
@@ -1471,6 +1519,7 @@ export function WorkspaceNotebookProvider({
       updateNotebook,
       deleteNotebook,
       setActivePass,
+      setChatMode,
       cachePaperMetadata,
       uploadPaperFiles,
       selectIndexedPaper,

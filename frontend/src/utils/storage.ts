@@ -88,6 +88,7 @@ export function createDefaultSettings(): SettingsStorageEnvelope {
     baseUrl: '',
     demoMode: false,
     autoPinAccurateAnswers: true,
+    theme: 'dark',
     recentLogs: [],
   };
 }
@@ -302,7 +303,8 @@ function isValidNotebook(value: unknown): value is StudyNotebook {
     (value.lastQuestion === undefined ||
       value.lastQuestion === null ||
       typeof value.lastQuestion === 'string') &&
-    (value.coveredSections === undefined || isStringArray(value.coveredSections))
+    (value.coveredSections === undefined || isStringArray(value.coveredSections)) &&
+    (value.chatMode === undefined || value.chatMode === 'guided' || value.chatMode === 'open')
   );
 }
 
@@ -373,6 +375,7 @@ export function loadSettings(storage?: Storage | null): StorageLoadResult<Settin
   }
 
   const sanitizedLogs = parsed.recentLogs.filter(isValidLogEntry).slice(-MAX_CONNECTION_LOGS);
+  const theme = parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'dark';
 
   return {
     data: {
@@ -380,6 +383,7 @@ export function loadSettings(storage?: Storage | null): StorageLoadResult<Settin
       baseUrl: parsed.baseUrl,
       demoMode: parsed.demoMode,
       autoPinAccurateAnswers: parsed.autoPinAccurateAnswers,
+      theme,
       recentLogs: sanitizedLogs,
     },
     recovered: false,
@@ -400,6 +404,7 @@ export function saveSettings(
     baseUrl: settings.baseUrl,
     demoMode: settings.demoMode,
     autoPinAccurateAnswers: settings.autoPinAccurateAnswers,
+    theme: settings.theme === 'light' ? 'light' : 'dark',
     recentLogs: settings.recentLogs.slice(-MAX_CONNECTION_LOGS),
   };
 

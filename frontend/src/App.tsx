@@ -111,9 +111,8 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
 
   return (
     <div
-      className="flex h-full w-full overflow-hidden"
+      className="pl-aurora-bg flex h-full w-full overflow-hidden"
       style={{
-        backgroundColor: 'var(--bg)',
         color: 'var(--text)',
       }}
     >

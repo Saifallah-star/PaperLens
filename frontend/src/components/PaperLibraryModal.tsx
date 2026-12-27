@@ -76,7 +76,7 @@ export function PaperLibraryModal({ open, onClose }: PaperLibraryModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close Paper Library"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#F5F3EE]"
+            className="pl-hover-surface inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors"
             style={{ color: 'var(--muted)' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />

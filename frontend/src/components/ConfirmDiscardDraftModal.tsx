@@ -116,7 +116,7 @@ export function ConfirmDiscardDraftModal() {
             ref={cancelButtonRef}
             type="button"
             onClick={cancelSectionSwitch}
-            className="rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors hover:bg-white"
+            className="pl-hover-surface rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors"
             style={{
               backgroundColor: 'var(--surface)',
               borderColor: 'var(--border)',

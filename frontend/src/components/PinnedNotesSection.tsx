@@ -131,8 +131,8 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
         <button
           type="submit"
           disabled={newNoteDraft.trim().length === 0}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-45"
-          style={{ backgroundColor: 'var(--forest)' }}
+          className="pl-press inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-45"
+          style={{ backgroundColor: 'var(--forest)', color: 'var(--forest-contrast)' }}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Add
@@ -196,8 +196,8 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
                         type="button"
                         disabled={editDraft.trim().length === 0}
                         onClick={() => commitEdit(note.id)}
-                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-45"
-                        style={{ backgroundColor: 'var(--forest)' }}
+                        className="pl-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold disabled:opacity-45"
+                        style={{ backgroundColor: 'var(--forest)', color: 'var(--forest-contrast)' }}
                       >
                         <Check className="h-3 w-3" aria-hidden="true" />
                         Save

@@ -60,32 +60,38 @@ export function AgentMessageTurn({
     message.isStreaming && message.proseText && !message.nextStepText,
   );
   const showNextCaret = Boolean(message.isStreaming && message.nextStepText);
+  const showThinkingCloud = Boolean(
+    message.statusLabel ||
+      (message.isStreaming &&
+        !message.introText &&
+        !message.proseText &&
+        !message.nextStepText &&
+        !message.cardPayload),
+  );
 
   return (
-    <div className="space-y-2.5 text-sm leading-relaxed" style={{ color: 'var(--text)' }}>
+    <div className="animate-cloud-pop space-y-2.5 text-sm leading-relaxed" style={{ color: 'var(--text)' }}>
       {message.introText && (
-        <div className="whitespace-pre-wrap">
+        <div className="pl-cloud-bubble max-w-[88%] whitespace-pre-wrap px-4 py-3">
           <MathText content={message.introText} inline />
           {showIntroCaret && <StreamCaret />}
         </div>
       )}
 
-      {message.statusLabel && (
+      {showThinkingCloud && (
         <div
           role="status"
           aria-live="polite"
-          className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
-          style={{
-            backgroundColor: 'var(--surface)',
-            borderColor: 'var(--border)',
-            color: 'var(--muted)',
-          }}
+          data-testid="thinking-cloud"
+          className="pl-thinking-cloud inline-flex items-center gap-2.5 px-4 py-2 text-xs font-medium"
+          style={{ color: 'var(--muted)' }}
         >
-          <span
-            className="h-2 w-2 animate-pulse rounded-full"
-            style={{ backgroundColor: 'var(--forest)' }}
-          />
-          <span>{message.statusLabel}</span>
+          <span className="inline-flex items-center gap-1" aria-hidden="true">
+            <span className="pl-typing-dot" />
+            <span className="pl-typing-dot" />
+            <span className="pl-typing-dot" />
+          </span>
+          <span>{message.statusLabel || 'Thinking...'}</span>
         </div>
       )}
 
@@ -153,11 +159,11 @@ export function AgentMessageTurn({
       )}
 
       {message.proseText && (
-        <div className="space-y-1">
+        <div className="pl-cloud-bubble max-w-[90%] space-y-1.5 px-4 py-3">
           {message.isHint && (
             <p
-              className="m-0 text-[11px] font-medium"
-              style={{ color: 'var(--muted)' }}
+              className="m-0 text-[11px] font-semibold tracking-wide"
+              style={{ color: 'var(--forest)' }}
             >
               Grounded hint · not a verbatim card
             </p>
@@ -170,7 +176,7 @@ export function AgentMessageTurn({
       )}
 
       {message.nextStepText && (
-        <div className="whitespace-pre-wrap">
+        <div className="pl-cloud-bubble max-w-[90%] whitespace-pre-wrap px-4 py-3">
           <MathText content={message.nextStepText} inline />
           {showNextCaret && <StreamCaret />}
         </div>
@@ -184,9 +190,9 @@ export function AgentMessageTurn({
               type="button"
               disabled={chipsDisabled}
               onClick={() => onChipClick(chip)}
-              className="rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="pl-press pl-hover-tint rounded-full border px-3 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
               style={{
-                backgroundColor: 'var(--sidebar-bg)',
+                backgroundColor: 'var(--surface)',
                 borderColor: 'var(--border)',
                 color: 'var(--text)',
               }}

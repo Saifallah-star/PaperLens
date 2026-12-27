@@ -611,14 +611,19 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
       try {
         const msg = payload.message.trim();
         const lower = msg.toLowerCase();
+        const chatMode = payload.mode ?? 'guided';
         const state = {
           ...payload.session_state,
           covered_sections: [...payload.session_state.covered_sections],
           verified_notes: [...payload.session_state.verified_notes],
         };
 
-        const isProfanityOrJunk =
-          /^[\s\W]*(what the fuck|wtf|fuck|shit|damn|asdf|qwerty|lol|hi|hey|hello)[\s\W]*$/i.test(
+        const isProfanityOnly =
+          /^[\s\W]*(what the fuck|wtf|fuck|shit|damn|bs|bullshit|asshole|bitch)[\s\W]*$/i.test(
+            msg,
+          );
+        const isGreeting =
+          /^[\s\W]*(hi|hey|hello|yo|good\s+(morning|afternoon|evening)|how\s+are\s+you|thanks|thank\s+you)[\s\W]*$/i.test(
             msg,
           );
         const isCasualStart =
@@ -633,7 +638,9 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
           /\b(illustrate|walk me through|summarize|summary|overview|what is this paper|explain this paper|triage|pass\s*1)\b/i.test(
             lower,
           ) ||
-          ((state.stage === 'uploaded' || state.stage === 'no_paper') && isCasualStart);
+          (chatMode === 'guided' &&
+            (state.stage === 'uploaded' || state.stage === 'no_paper') &&
+            isCasualStart);
         const isSynth =
           /\b(synthesize|synthesis|pass\s*3|wrap\s*up|research nuggets?)\b/i.test(lower);
         const isSocratic =
@@ -664,7 +671,7 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
           return coreSections[0];
         };
 
-        if (isProfanityOrJunk) {
+        if (isProfanityOnly) {
           handlers.onMeta?.({
             intent: 'off_topic_or_invalid',
             pass_type: 'invalid',
@@ -672,13 +679,61 @@ export function createDemoPaperLensClient(options: DemoClientOptions = {}): Pape
           });
           await emitWords(
             'prose',
-            'That message does not match the current paper. Try asking for an overview, requesting a Socratic question on **3.2.1 Scaled Dot-Product Attention**, or asking about a concept in the paper.',
+            'Let’s stay focused on the paper. You can request **Pass 1 triage**, ask for a question on **3.2.1 Scaled Dot-Product Attention**, or ask about a specific concept.',
           );
           handlers.onSuggestions?.({
             chips: [
               'Illustrate this paper',
               'Test me on 3.2.1 Scaled Dot-Product Attention',
             ],
+          });
+          handlers.onDone?.({ session_state: state });
+          emitLog('POST', '/agent/message/stream', startedAt, 200, true);
+          return;
+        }
+
+        if (isGreeting) {
+          handlers.onMeta?.({
+            intent: 'chat',
+            pass_type: 'coach',
+            is_hint: false,
+          });
+          handlers.onStatus?.({ label: 'Thinking...' });
+          await waitWithAbort(Math.min(inferenceDelayMs, 250), signal);
+          const rec = nextAfterLast();
+          const reply =
+            chatMode === 'open'
+              ? `Hello. We have **${paper.filename}** loaded in Open Paper Chat—ask any grounded question with citations, or request a Pass card anytime.`
+              : `Hello. We have **${paper.filename}** ready for Guided Three-Pass study—start with **Pass 1 Triage**, or ask for a Socratic question on **${rec}**.`;
+          await emitWords('prose', reply);
+          handlers.onSuggestions?.({
+            chips:
+              chatMode === 'open'
+                ? ['What is scaled dot-product attention?', 'Run Pass 1 triage']
+                : ['Illustrate this paper', `Test me on ${rec}`],
+          });
+          handlers.onDone?.({ session_state: state });
+          emitLog('POST', '/agent/message/stream', startedAt, 200, true);
+          return;
+        }
+
+        if (chatMode === 'open' && !isSynth && !isSocratic && !/\b(pass\s*1|triage)\b/i.test(lower)) {
+          handlers.onMeta?.({
+            intent: 'chat',
+            pass_type: 'coach',
+            is_hint: false,
+          });
+          handlers.onStatus?.({ label: 'Reading paper passages...' });
+          await waitWithAbort(Math.min(inferenceDelayMs, 350), signal);
+          await emitWords(
+            'prose',
+            `In **${paper.filename}**, scaled dot-product attention computes softmax(Q K^T / sqrt(d_k)) V. Dividing by sqrt(d_k) keeps dot-product variance bounded so softmax avoids extremely small gradients at large d_k (p. 4, 3.2.1 Scaled Dot-Product Attention).` +
+              (payload.history && payload.history.length > 0
+                ? ' Building on our prior discussion, let me know which section or equation you want to inspect next.'
+                : ''),
+          );
+          handlers.onSuggestions?.({
+            chips: ['Run Pass 1 triage', 'Test me on 3.2.1 Scaled Dot-Product Attention'],
           });
           handlers.onDone?.({ session_state: state });
           emitLog('POST', '/agent/message/stream', startedAt, 200, true);

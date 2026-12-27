@@ -36,17 +36,18 @@ export function InferenceWaitingSkeleton({
     <div
       role="status"
       aria-live="polite"
-      className="w-full space-y-4 rounded-2xl border p-5"
-      style={{
-        backgroundColor: 'var(--surface)',
-        borderColor: 'var(--border)',
-        color: 'var(--text)',
-      }}
+      className="animate-cloud-pop pl-cloud-bubble w-full space-y-4 p-5"
+      style={{ color: 'var(--text)' }}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-2 text-xs font-medium">
+        <span className="inline-flex items-center gap-2.5 text-xs font-medium">
+          <span className="inline-flex items-center gap-1" aria-hidden="true">
+            <span className="pl-typing-dot" />
+            <span className="pl-typing-dot" />
+            <span className="pl-typing-dot" />
+          </span>
           <Loader2
-            className="h-4 w-4 animate-spin"
+            className="h-3.5 w-3.5 animate-spin"
             style={{ color: 'var(--forest)' }}
             aria-hidden="true"
           />
@@ -55,9 +56,9 @@ export function InferenceWaitingSkeleton({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-full border px-3 py-1 text-xs font-semibold transition-colors hover:bg-black/5"
+          className="pl-press pl-hover-surface rounded-full border px-3 py-1 text-xs font-semibold"
           style={{
-            backgroundColor: 'var(--bg)',
+            backgroundColor: 'var(--sidebar-bg)',
             borderColor: 'var(--border)',
             color: 'var(--muted)',
           }}

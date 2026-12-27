@@ -252,7 +252,10 @@ export function Sidebar() {
               </p>
             </button>
 
-            <div className="sidebar-item-hover-actions absolute top-1.5 right-1.5 items-center gap-0.5 rounded-md bg-[#F5F3EE]/95 px-0.5 shadow-sm">
+            <div
+              className="sidebar-item-hover-actions absolute top-1.5 right-1.5 items-center gap-0.5 rounded-md px-0.5 shadow-sm backdrop-blur-md"
+              style={{ backgroundColor: 'var(--sidebar-bg)' }}
+            >
               <button
                 type="button"
                 onClick={() => startEditing(chat)}
@@ -295,7 +298,7 @@ export function Sidebar() {
                   <button
                     type="button"
                     onClick={() => startEditing(chat)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-[#F5F3EE]"
+                    className="pl-hover-surface flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs"
                     style={{ color: 'var(--text)' }}
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -308,7 +311,7 @@ export function Sidebar() {
                       setOpenMenuChatId(null);
                       requestDeleteNotebook(chat.id);
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-[#FBEFEE] disabled:opacity-40"
+                    className="pl-hover-rust flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs disabled:opacity-40"
                     style={{ color: 'var(--rust)' }}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -342,7 +345,7 @@ export function Sidebar() {
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
             aria-label="Search notebooks"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9]"
+            className="pl-hover-tint inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors"
             style={{ color: 'var(--muted)' }}
           >
             <Search className="h-4 w-4" aria-hidden="true" />
@@ -351,7 +354,7 @@ export function Sidebar() {
             type="button"
             onClick={() => (isDesktop ? setSidebarOpen(false) : setMobileSidebarOpen(false))}
             aria-label="Collapse sidebar"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9]"
+            className="pl-hover-tint inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors"
             style={{ color: 'var(--muted)' }}
           >
             <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
@@ -367,7 +370,7 @@ export function Sidebar() {
             createNotebook();
             if (!isDesktop) setMobileSidebarOpen(false);
           }}
-          className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-[#E8EFE9]"
+          className="pl-hover-tint flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium transition-colors"
           style={{ color: 'var(--text)' }}
         >
           <SquarePen className="h-4 w-4" style={{ color: 'var(--text)' }} aria-hidden="true" />
@@ -379,7 +382,7 @@ export function Sidebar() {
             openPaperLibrary();
             if (!isDesktop) setMobileSidebarOpen(false);
           }}
-          className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-[#E8EFE9]"
+          className="pl-hover-tint flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium transition-colors"
           style={{ color: 'var(--text)' }}
         >
           <LayoutGrid className="h-4 w-4" style={{ color: 'var(--text)' }} aria-hidden="true" />
@@ -465,7 +468,7 @@ export function Sidebar() {
         <button
           type="button"
           onClick={() => openStudyPrefs()}
-          className="flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-[13px] font-medium transition-colors hover:bg-[#E8EFE9]"
+          className="pl-hover-tint flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-[13px] font-medium transition-colors"
           style={{ color: 'var(--text)' }}
         >
           <span className="flex items-center gap-2.5">
@@ -532,7 +535,10 @@ export function Sidebar() {
                     className="animate-tooltip-in pointer-events-none absolute top-[3px] left-[62px] z-30 flex items-center rounded-[9px] px-3 py-1.5 shadow-[0px_6px_18px_0px_#234e4233]"
                     style={{ backgroundColor: 'var(--forest)' }}
                   >
-                    <span className="whitespace-nowrap text-[12px] font-medium text-white">
+                    <span
+                      className="whitespace-nowrap text-[12px] font-medium"
+                      style={{ color: 'var(--forest-contrast)' }}
+                    >
                       Open sidebar
                     </span>
                   </div>
@@ -545,7 +551,7 @@ export function Sidebar() {
                   onClick={() => createNotebook()}
                   aria-label="New study chat"
                   title="New study chat"
-                  className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9] hover:text-[#234E42]"
+                  className="pl-hover-tint flex h-10 w-10 items-center justify-center rounded-full transition-colors"
                   style={{
                     backgroundColor: !activeNotebook.paperId ? 'var(--forest-tint)' : 'transparent',
                     color: !activeNotebook.paperId ? 'var(--forest)' : 'var(--muted)',
@@ -561,7 +567,7 @@ export function Sidebar() {
                   }}
                   aria-label="Search study notebooks"
                   title="Search study notebooks"
-                  className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9] hover:text-[#234E42]"
+                  className="pl-hover-tint flex h-10 w-10 items-center justify-center rounded-full transition-colors"
                   style={{ color: 'var(--muted)' }}
                 >
                   <Search className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -571,7 +577,7 @@ export function Sidebar() {
                   onClick={() => openPaperLibrary()}
                   aria-label="Paper Library"
                   title="Paper Library"
-                  className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9] hover:text-[#234E42]"
+                  className="pl-hover-tint flex h-10 w-10 items-center justify-center rounded-full transition-colors"
                   style={{ color: 'var(--muted)' }}
                 >
                   <LayoutGrid className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -584,7 +590,7 @@ export function Sidebar() {
               onClick={() => openStudyPrefs()}
               aria-label="Study Preferences"
               title="Study Preferences"
-              className="relative flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#E8EFE9] hover:text-[#234E42]"
+              className="pl-hover-tint relative flex h-10 w-10 items-center justify-center rounded-full transition-colors"
               style={{ color: 'var(--muted)' }}
             >
               <Settings className="h-[18px] w-[18px]" aria-hidden="true" />

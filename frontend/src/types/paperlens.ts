@@ -4,6 +4,15 @@ export type PassNumber = 1 | 2 | 3;
 
 export type WorkspaceMode = 'live' | 'demo';
 
+export type ChatMode = 'guided' | 'open';
+
+export type ThemeMode = 'dark' | 'light';
+
+export interface AgentHistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export type BackendConnectionStatus =
   | 'demo'
   | 'unconfigured'
@@ -306,6 +315,8 @@ export interface AgentSessionStatePayload {
 export interface AgentMessageStreamRequest {
   paper_id: string;
   message: string;
+  mode?: ChatMode;
+  history?: AgentHistoryTurn[];
   preferred_section?: string | null;
   preferred_difficulty?: Difficulty | null;
   session_state: AgentSessionStatePayload;
@@ -350,6 +361,7 @@ export interface StudyNotebook {
   lastChunkId?: number | null;
   lastQuestion?: string | null;
   coveredSections?: string[];
+  chatMode?: ChatMode;
 }
 
 export interface SettingsStorageEnvelope {
@@ -357,6 +369,7 @@ export interface SettingsStorageEnvelope {
   baseUrl: string;
   demoMode: boolean;
   autoPinAccurateAnswers: boolean;
+  theme?: ThemeMode;
   recentLogs: ConnectionLogEntry[];
 }
 
