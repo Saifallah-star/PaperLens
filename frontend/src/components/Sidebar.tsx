@@ -150,8 +150,8 @@ export function Sidebar() {
     const hasDistortion = chat.messages.some(
       (m) => m.kind === 'assistant_pass2_grade' && m.output.is_distorted,
     );
-    if (hasDistortion) return { text: 'Review', color: 'var(--rust)' };
-    return { text: `P${chat.currentPass}`, color: 'var(--forest)' };
+    if (hasDistortion) return { text: 'Review', color: 'var(--rust-text)' };
+    return { text: `P${chat.currentPass}`, color: 'var(--forest-text)' };
   }
 
   function getNotebookSubtitle(chat: StudyNotebook): string {
@@ -209,8 +209,8 @@ export function Sidebar() {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => commitRename(chat.id)}
               aria-label="Save title"
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-black/5"
-              style={{ color: 'var(--forest)' }}
+              className="pl-hover-surface inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+              style={{ color: 'var(--forest-text)' }}
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -230,7 +230,7 @@ export function Sidebar() {
                   className="truncate text-[13px] leading-[18px]"
                   style={{
                     fontWeight: isActive ? 600 : 500,
-                    color: isActive ? 'var(--forest)' : 'var(--text)',
+                    color: isActive ? 'var(--forest-text)' : 'var(--text)',
                   }}
                 >
                   {chat.title}
@@ -246,7 +246,7 @@ export function Sidebar() {
               </div>
               <p
                 className="mt-0.5 mb-0 truncate text-[11px]"
-                style={{ color: isActive ? 'var(--forest-hover)' : 'var(--muted)' }}
+                style={{ color: isActive ? 'var(--forest-muted)' : 'var(--muted)' }}
               >
                 {getNotebookSubtitle(chat)}
               </p>
@@ -260,7 +260,7 @@ export function Sidebar() {
                 type="button"
                 onClick={() => startEditing(chat)}
                 aria-label={`Rename ${chat.title}`}
-                className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-black/5"
+                className="pl-hover-surface inline-flex h-6 w-6 items-center justify-center rounded"
                 style={{ color: 'var(--muted)' }}
               >
                 <Pencil className="h-3 w-3" aria-hidden="true" />
@@ -270,8 +270,8 @@ export function Sidebar() {
                 disabled={isDeleteLocked}
                 onClick={() => requestDeleteNotebook(chat.id)}
                 aria-label={`Delete ${chat.title}`}
-                className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-black/5 disabled:opacity-40"
-                style={{ color: 'var(--rust)' }}
+                className="pl-hover-surface inline-flex h-6 w-6 items-center justify-center rounded disabled:opacity-40"
+                style={{ color: 'var(--rust-text)' }}
               >
                 <Trash2 className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -282,7 +282,7 @@ export function Sidebar() {
                 type="button"
                 onClick={() => setOpenMenuChatId(isMenuOpen ? null : chat.id)}
                 aria-label={`Actions for ${chat.title}`}
-                className="sidebar-item-touch-trigger h-7 w-7 items-center justify-center rounded-md hover:bg-black/5"
+                className="sidebar-item-touch-trigger pl-hover-surface h-7 w-7 items-center justify-center rounded-md"
                 style={{ color: 'var(--muted)' }}
               >
                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -291,7 +291,7 @@ export function Sidebar() {
                 <div
                   className="absolute right-0 z-30 mt-1 w-32 rounded-xl border p-1 shadow-lg"
                   style={{
-                    backgroundColor: 'var(--surface)',
+                    backgroundColor: 'var(--surface-solid)',
                     borderColor: 'var(--border)',
                   }}
                 >
@@ -312,7 +312,7 @@ export function Sidebar() {
                       requestDeleteNotebook(chat.id);
                     }}
                     className="pl-hover-rust flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs disabled:opacity-40"
-                    style={{ color: 'var(--rust)' }}
+                    style={{ color: 'var(--rust-text)' }}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Delete
@@ -415,7 +415,7 @@ export function Sidebar() {
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute top-[18px] right-2 inline-flex h-4 w-4 items-center justify-center rounded-full hover:bg-black/10"
+                className="pl-hover-surface absolute top-[18px] right-2 inline-flex h-4 w-4 items-center justify-center rounded-full"
                 style={{ color: 'var(--muted)' }}
               >
                 <X className="h-3 w-3" aria-hidden="true" />
@@ -520,7 +520,7 @@ export function Sidebar() {
                   className="flex h-10 w-10 items-center justify-center rounded-full transition-colors"
                   style={{
                     backgroundColor: railHovered ? 'var(--forest-tint)' : 'transparent',
-                    color: 'var(--forest)',
+                    color: 'var(--forest-text)',
                   }}
                 >
                   {railHovered ? (
@@ -532,7 +532,7 @@ export function Sidebar() {
                 {railHovered && (
                   <div
                     role="tooltip"
-                    className="animate-tooltip-in pointer-events-none absolute top-[3px] left-[62px] z-30 flex items-center rounded-[9px] px-3 py-1.5 shadow-[0px_6px_18px_0px_#234e4233]"
+                    className="animate-tooltip-in paperlens-floating-shadow pointer-events-none absolute top-[3px] left-[62px] z-30 flex items-center rounded-[9px] px-3 py-1.5"
                     style={{ backgroundColor: 'var(--forest)' }}
                   >
                     <span
@@ -554,7 +554,7 @@ export function Sidebar() {
                   className="pl-hover-tint flex h-10 w-10 items-center justify-center rounded-full transition-colors"
                   style={{
                     backgroundColor: !activeNotebook.paperId ? 'var(--forest-tint)' : 'transparent',
-                    color: !activeNotebook.paperId ? 'var(--forest)' : 'var(--muted)',
+                    color: !activeNotebook.paperId ? 'var(--forest-text)' : 'var(--muted)',
                   }}
                 >
                   <SquarePen className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -607,7 +607,8 @@ export function Sidebar() {
     <div className="fixed inset-0 z-40 flex">
       <div
         data-testid="mobile-sidebar-backdrop"
-        className="animate-fade-in fixed inset-0 bg-black/25 backdrop-blur-[2px]"
+        className="animate-fade-in fixed inset-0 backdrop-blur-[2px]"
+        style={{ backgroundColor: 'var(--modal-backdrop)' }}
         aria-hidden="true"
         onClick={() => setMobileSidebarOpen(false)}
       />

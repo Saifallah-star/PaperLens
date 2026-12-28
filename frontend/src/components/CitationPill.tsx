@@ -18,7 +18,7 @@ export function CitationPill({ citation }: CitationPillProps) {
         style={{
           backgroundColor: 'var(--forest-tint)',
           borderColor: 'var(--forest)',
-          color: 'var(--forest)',
+          color: 'var(--forest-text)',
         }}
         title="Quote verified verbatim in the attached PDF"
       >
@@ -34,7 +34,7 @@ export function CitationPill({ citation }: CitationPillProps) {
       style={{
         backgroundColor: 'var(--amber-tint)',
         borderColor: 'var(--amber)',
-        color: 'var(--amber)',
+        color: 'var(--amber-text)',
       }}
       title="Quote could not be verified verbatim in the attached PDF"
     >

@@ -23,7 +23,7 @@ export function Pass2QuestionCard({ message }: Pass2QuestionCardProps) {
   return (
     <article aria-label="Pass 2 Socratic Question" className="animate-fade-up w-full space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-        <span className="font-semibold" style={{ color: 'var(--forest)' }}>
+        <span className="font-semibold" style={{ color: 'var(--forest-text)' }}>
           Guided Question · <span className="font-mono">{sectionMatched}</span>
         </span>
         <span className="font-mono text-[11px]" style={{ color: 'var(--muted)' }}>
@@ -45,7 +45,7 @@ export function Pass2QuestionCard({ message }: Pass2QuestionCardProps) {
           disabled={inFlight !== null}
           onClick={() => void sendAgentMessage('Give me a hint')}
           className="text-[12.5px] font-medium transition-colors hover:underline disabled:opacity-50"
-          style={{ color: 'var(--forest)' }}
+          style={{ color: 'var(--forest-text)' }}
         >
           Need a hint? (does not affect your score)
         </button>

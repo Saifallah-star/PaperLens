@@ -106,7 +106,7 @@ export function PaperPickerPanel({
             style={{
               backgroundColor: 'var(--surface)',
               borderColor: 'var(--border)',
-              color: 'var(--forest)',
+              color: 'var(--forest-text)',
             }}
           >
             {inFlight?.operation === 'upload' ? (
@@ -168,7 +168,7 @@ export function PaperPickerPanel({
             disabled={isUnconfigured || indexedPapersLoading || isLocked}
             onClick={() => void refreshIndexedPapers()}
             aria-label={isCompact ? 'Refresh indexed papers in drawer' : 'Refresh indexed papers'}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors hover:bg-black/5 disabled:opacity-40"
+            className="pl-hover-surface inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-40"
             style={{ color: 'var(--muted)' }}
           >
             <RefreshCw
@@ -208,7 +208,7 @@ export function PaperPickerPanel({
             style={{
               backgroundColor: 'var(--rust-tint)',
               borderColor: 'var(--rust)',
-              color: 'var(--rust)',
+              color: 'var(--rust-text)',
             }}
           >
             <span>
@@ -224,7 +224,7 @@ export function PaperPickerPanel({
                 style={{
                   backgroundColor: 'var(--surface)',
                   borderColor: 'var(--rust)',
-                  color: 'var(--rust)',
+                  color: 'var(--rust-text)',
                 }}
               >
                 <RefreshCw
@@ -240,7 +240,7 @@ export function PaperPickerPanel({
                 style={{
                   backgroundColor: 'var(--surface)',
                   borderColor: 'var(--rust)',
-                  color: 'var(--rust)',
+                  color: 'var(--rust-text)',
                 }}
               >
                 Backend Settings
@@ -272,7 +272,7 @@ export function PaperPickerPanel({
                     type="button"
                     disabled={isLocked}
                     onClick={() => selectIndexedPaper(paperId)}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors hover:bg-black/[0.02] disabled:opacity-50"
+                    className="pl-hover-surface flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-50"
                     style={{
                       backgroundColor: isAttached ? 'var(--forest-tint)' : 'var(--surface)',
                       borderColor: isAttached ? 'var(--forest)' : 'var(--border)',
@@ -282,7 +282,7 @@ export function PaperPickerPanel({
                     <span className="flex min-w-0 items-center gap-2">
                       <FileText
                         className="h-3.5 w-3.5 shrink-0"
-                        style={{ color: isAttached ? 'var(--forest)' : 'var(--muted)' }}
+                        style={{ color: isAttached ? 'var(--forest-text)' : 'var(--muted)' }}
                         aria-hidden="true"
                       />
                       <span className="min-w-0">
@@ -305,7 +305,7 @@ export function PaperPickerPanel({
                         className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
                         style={{
                           backgroundColor: 'var(--surface)',
-                          color: 'var(--forest-dark)',
+                          color: 'var(--forest-text)',
                         }}
                       >
                         Active

@@ -17,7 +17,7 @@ function StreamCaret() {
     <span
       aria-hidden="true"
       className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse align-middle"
-      style={{ backgroundColor: 'var(--forest)' }}
+      style={{ backgroundColor: 'var(--forest-text)' }}
     />
   );
 }
@@ -163,7 +163,7 @@ export function AgentMessageTurn({
           {message.isHint && (
             <p
               className="m-0 text-[11px] font-semibold tracking-wide"
-              style={{ color: 'var(--forest)' }}
+              style={{ color: 'var(--forest-text)' }}
             >
               Grounded hint · not a verbatim card
             </p>

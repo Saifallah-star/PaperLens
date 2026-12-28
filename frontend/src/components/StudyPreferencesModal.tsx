@@ -77,7 +77,7 @@ function ToggleSwitch({
       onClick={() => onChange(!checked)}
       className="flex h-6 w-10 flex-none items-center rounded-full px-1 transition-colors duration-200"
       style={{
-        backgroundColor: checked ? 'var(--forest)' : '#D8D2C6',
+        backgroundColor: checked ? 'var(--forest)' : 'var(--switch-off-bg)',
       }}
     >
       <span
@@ -135,7 +135,8 @@ export function StudyPreferencesModal({
 
   return (
     <div
-      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#282d2a73] px-6 py-6 backdrop-blur-[2px]"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center px-6 py-6 backdrop-blur-[2px]"
+      style={{ backgroundColor: 'var(--modal-backdrop)' }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -146,10 +147,11 @@ export function StudyPreferencesModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="study-prefs-title"
-        className="animate-modal-in flex w-full max-w-[640px] flex-col gap-5 rounded-2xl border p-6 shadow-[0px_20px_50px_0px_#282d2a24] outline-none"
+        className="animate-modal-in flex w-full max-w-[640px] flex-col gap-5 rounded-2xl border p-6 outline-none"
         style={{
-          backgroundColor: 'var(--surface)',
+          backgroundColor: 'var(--surface-solid)',
           borderColor: 'var(--border)',
+          boxShadow: 'var(--shadow-modal)',
           color: 'var(--text)',
         }}
       >
@@ -202,14 +204,14 @@ export function StudyPreferencesModal({
                     className="text-[13px] leading-[19.5px]"
                     style={{
                       fontWeight: active ? 700 : 600,
-                      color: active ? 'var(--forest)' : 'var(--text)',
+                      color: active ? 'var(--forest-text)' : 'var(--text)',
                     }}
                   >
                     {opt.title}
                   </span>
                   <span
                     className="text-[11px] leading-[16.5px]"
-                    style={{ color: active ? 'var(--forest-hover)' : 'var(--muted)' }}
+                    style={{ color: active ? 'var(--forest-muted)' : 'var(--muted)' }}
                   >
                     {opt.subtitle}
                   </span>
@@ -221,7 +223,7 @@ export function StudyPreferencesModal({
 
         <div
           className="flex w-full flex-col gap-3 border-t pt-4"
-          style={{ borderColor: '#ECE8DF' }}
+          style={{ borderColor: 'var(--border)' }}
         >
           <div className="flex w-full items-center justify-between gap-4">
             <div className="flex flex-col">
@@ -279,7 +281,7 @@ export function StudyPreferencesModal({
                   onOpenBackendSettings();
                 }}
                 className="text-[12px] font-medium transition-colors hover:underline"
-                style={{ color: 'var(--forest)' }}
+                style={{ color: 'var(--forest-text)' }}
               >
                 Backend connection &amp; Demo Mode
               </button>

@@ -51,7 +51,7 @@ export function ConfirmDiscardDraftModal() {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(46, 34, 25, 0.35)' }}
+      style={{ backgroundColor: 'var(--modal-backdrop)' }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           cancelSectionSwitch();
@@ -65,7 +65,7 @@ export function ConfirmDiscardDraftModal() {
         aria-describedby={descriptionId}
         className="paperlens-floating-shadow w-full max-w-[440px] overflow-hidden rounded-2xl border"
         style={{
-          backgroundColor: 'var(--surface)',
+          backgroundColor: 'var(--surface-solid)',
           borderColor: 'var(--border)',
           color: 'var(--text)',
         }}
@@ -77,7 +77,7 @@ export function ConfirmDiscardDraftModal() {
           <h2 id={titleId} className="m-0 flex items-center gap-2 text-base font-semibold">
             <AlertTriangle
               className="h-4 w-4"
-              style={{ color: 'var(--amber)' }}
+              style={{ color: 'var(--amber-text)' }}
               aria-hidden="true"
             />
             Discard Unsaved Answer Draft?
@@ -86,7 +86,7 @@ export function ConfirmDiscardDraftModal() {
             type="button"
             onClick={cancelSectionSwitch}
             aria-label="Close discard draft confirmation"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+            className="pl-hover-surface inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
             style={{ color: 'var(--muted)' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -129,7 +129,7 @@ export function ConfirmDiscardDraftModal() {
             type="button"
             onClick={confirmSectionSwitch}
             className="rounded-full px-4 py-1.5 text-xs font-semibold text-white transition-colors"
-            style={{ backgroundColor: 'var(--rust)' }}
+            style={{ backgroundColor: 'var(--rust-solid)' }}
           >
             Discard Draft &amp; Switch
           </button>

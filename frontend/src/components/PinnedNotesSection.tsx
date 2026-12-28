@@ -65,7 +65,7 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
           className="m-0 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--muted)' }}
         >
-          <Pin className="h-3.5 w-3.5" style={{ color: 'var(--forest)' }} aria-hidden="true" />
+          <Pin className="h-3.5 w-3.5" style={{ color: 'var(--forest-text)' }} aria-hidden="true" />
           <span>Pinned Verified Notes</span>
           {notes.length > 0 && (
             <span
@@ -101,7 +101,7 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
           onClick={() => setAutoPinAccurateAnswers(!settings.autoPinAccurateAnswers)}
           className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors"
           style={{
-            backgroundColor: settings.autoPinAccurateAnswers ? 'var(--forest)' : 'var(--border)',
+            backgroundColor: settings.autoPinAccurateAnswers ? 'var(--forest)' : 'var(--switch-off-bg)',
             borderColor: settings.autoPinAccurateAnswers ? 'var(--forest-dark)' : 'var(--border)',
           }}
         >
@@ -230,7 +230,7 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
                             style={{
                               backgroundColor: 'var(--rust-tint)',
                               borderColor: 'var(--rust)',
-                              color: 'var(--rust)',
+                              color: 'var(--rust-text)',
                             }}
                             title="Pinned from an answer flagged with distortion"
                           >
@@ -245,7 +245,7 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
                           type="button"
                           aria-label="Edit note"
                           onClick={() => startEdit(note.id, note.text)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-black/5"
+                          className="pl-hover-surface inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors"
                           style={{ color: 'var(--muted)' }}
                         >
                           <Pencil className="h-3 w-3" aria-hidden="true" />
@@ -254,8 +254,8 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
                           type="button"
                           aria-label="Delete note"
                           onClick={() => deletePinnedNote(note.id)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-black/5"
-                          style={{ color: 'var(--rust)' }}
+                          className="pl-hover-surface inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors"
+                          style={{ color: 'var(--rust-text)' }}
                         >
                           <Trash2 className="h-3 w-3" aria-hidden="true" />
                         </button>
@@ -274,11 +274,11 @@ export function PinnedNotesSection({ onAfterSendToPass3 }: PinnedNotesSectionPro
         type="button"
         disabled={notes.length === 0 || !activeNotebook.paperId}
         onClick={handleSendToPass3}
-        className="flex w-full items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition-colors hover:bg-black/[0.02] disabled:opacity-45"
+        className="pl-hover-surface flex w-full items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-45"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: notes.length > 0 && activeNotebook.paperId ? 'var(--forest)' : 'var(--border)',
-          color: notes.length > 0 && activeNotebook.paperId ? 'var(--forest-dark)' : 'var(--muted)',
+          color: notes.length > 0 && activeNotebook.paperId ? 'var(--forest-text)' : 'var(--muted)',
         }}
       >
         <Send className="h-3.5 w-3.5" aria-hidden="true" />

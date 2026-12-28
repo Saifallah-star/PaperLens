@@ -98,7 +98,7 @@ export function Pass1Card({ message }: Pass1CardProps) {
               className="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
               style={{
                 backgroundColor: 'var(--forest-tint)',
-                color: 'var(--forest)',
+                color: 'var(--forest-text)',
               }}
             >
               {verifiedCount} Verified
@@ -140,7 +140,7 @@ export function Pass1Card({ message }: Pass1CardProps) {
                       className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
                       style={{
                         backgroundColor: verified ? 'var(--forest-tint)' : 'var(--amber-tint)',
-                        color: verified ? 'var(--forest)' : '#8E6215',
+                        color: verified ? 'var(--forest-text)' : 'var(--amber-text)',
                       }}
                     >
                       {verified ? (

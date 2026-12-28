@@ -214,7 +214,7 @@ export function TopHeaderBar() {
               className="rounded-[7px] px-3 py-1 text-[12px] font-medium transition-colors disabled:opacity-50"
               style={{
                 backgroundColor: active ? 'var(--forest-tint)' : 'transparent',
-                color: active ? 'var(--forest)' : 'var(--muted)',
+                color: active ? 'var(--forest-text)' : 'var(--muted)',
                 fontWeight: active ? 600 : 500,
               }}
             >

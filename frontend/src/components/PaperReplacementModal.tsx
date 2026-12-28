@@ -56,7 +56,7 @@ export function PaperReplacementModal() {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(46, 34, 25, 0.35)' }}
+      style={{ backgroundColor: 'var(--modal-backdrop)' }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           resolvePaperReplacement('cancel');
@@ -70,7 +70,7 @@ export function PaperReplacementModal() {
         aria-describedby={descriptionId}
         className="paperlens-floating-shadow w-full max-w-[490px] overflow-hidden rounded-2xl border"
         style={{
-          backgroundColor: 'var(--surface)',
+          backgroundColor: 'var(--surface-solid)',
           borderColor: 'var(--border)',
           color: 'var(--text)',
         }}
@@ -86,7 +86,7 @@ export function PaperReplacementModal() {
             type="button"
             onClick={() => resolvePaperReplacement('cancel')}
             aria-label="Close paper replacement dialog"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+            className="pl-hover-surface inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
             style={{ color: 'var(--muted)' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -144,7 +144,7 @@ export function PaperReplacementModal() {
           <button
             type="button"
             onClick={() => resolvePaperReplacement('cancel')}
-            className="mt-0.5 self-center rounded-full px-3 py-1 text-xs font-medium transition-colors hover:bg-black/5"
+            className="pl-hover-surface mt-0.5 self-center rounded-full px-3 py-1 text-xs font-medium transition-colors"
             style={{ color: 'var(--muted)' }}
           >
             Cancel

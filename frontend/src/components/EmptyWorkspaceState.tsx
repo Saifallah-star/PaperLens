@@ -61,7 +61,7 @@ export function EmptyWorkspaceState() {
   if (hasAttachedPaper) {
     return (
       <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-        <p className="m-0 text-xs font-medium" style={{ color: 'var(--forest)' }}>
+        <p className="m-0 text-xs font-medium" style={{ color: 'var(--forest-text)' }}>
           {settings.demoMode ? 'Demo paper attached' : 'Paper attached'}
         </p>
         <h2
@@ -108,7 +108,7 @@ export function EmptyWorkspaceState() {
         }}
         onDragLeave={() => setIsDragActive(false)}
         onDrop={handleDrop}
-        className="animate-fade-up pl-stagger-1 mt-8 flex w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-12 text-center transition-all duration-200 hover:border-[#234E42]/50"
+        className="animate-fade-up pl-stagger-1 pl-dropzone-hover mt-8 flex w-full flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-12 text-center transition-all duration-200"
         style={{
           backgroundColor: isDragActive ? 'var(--forest-tint)' : 'var(--dropzone-bg)',
           borderColor: isDragActive ? 'var(--forest)' : 'var(--border-dashed)',
@@ -149,7 +149,7 @@ export function EmptyWorkspaceState() {
           type="button"
           onClick={openPaperLibrary}
           className="font-medium transition-colors hover:underline"
-          style={{ color: 'var(--forest)' }}
+          style={{ color: 'var(--forest-text)' }}
         >
           Open Paper Library
         </button>

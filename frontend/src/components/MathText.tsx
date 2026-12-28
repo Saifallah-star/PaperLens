@@ -45,6 +45,25 @@ export function MathText({ content, className = '', inline = false }: MathTextPr
               {children}
             </code>
           ),
+          a: ({ href, children }) => (
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2"
+              style={{ color: 'var(--forest-text)' }}
+            >
+              {children}
+            </a>
+          ),
+          blockquote: ({ children }) => (
+            <blockquote
+              className="m-0 mb-2 border-l-2 pl-3 last:mb-0"
+              style={{ borderLeftColor: 'var(--border-dashed)', color: 'var(--muted)' }}
+            >
+              {children}
+            </blockquote>
+          ),
         }}
       >
         {normalized}

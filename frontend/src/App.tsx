@@ -61,7 +61,7 @@ function UploadInFlightBanner({
       <span className="inline-flex items-center gap-2 font-medium">
         <Loader2
           className="h-3.5 w-3.5 animate-spin"
-          style={{ color: 'var(--forest)' }}
+          style={{ color: 'var(--forest-text)' }}
           aria-hidden="true"
         />
         {isDemo
@@ -71,7 +71,7 @@ function UploadInFlightBanner({
       <button
         type="button"
         onClick={onCancel}
-        className="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors hover:bg-black/5"
+        className="pl-hover-surface rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors"
         style={{
           borderColor: 'var(--border)',
           color: 'var(--muted)',
@@ -141,7 +141,7 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
                   style={{
                     backgroundColor: 'var(--rust-tint)',
                     borderColor: 'var(--rust-border)',
-                    color: 'var(--rust)',
+                    color: 'var(--rust-text)',
                   }}
                 >
                   <span className="min-w-0 flex-1 font-medium">{activeUploadError}</span>
@@ -154,7 +154,7 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
                         style={{
                           backgroundColor: 'var(--surface)',
                           borderColor: 'var(--rust)',
-                          color: 'var(--rust)',
+                          color: 'var(--rust-text)',
                         }}
                       >
                         Retry Connection
@@ -167,7 +167,7 @@ function WorkspaceShell({ onSelectSection }: WorkspaceShellProps) {
                       style={{
                         backgroundColor: 'var(--surface)',
                         borderColor: 'var(--rust)',
-                        color: 'var(--rust)',
+                        color: 'var(--rust-text)',
                       }}
                     >
                       Backend Settings

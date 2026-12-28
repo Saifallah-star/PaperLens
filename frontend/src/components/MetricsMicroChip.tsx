@@ -14,20 +14,20 @@ function getSchemaStatus(metrics: InferenceMetrics): {
   if (metrics.first_pass_valid) {
     return {
       label: '1st-pass JSON',
-      color: 'var(--forest)',
+      color: 'var(--forest-text)',
       bgColor: 'var(--forest-tint)',
     };
   }
   if (metrics.post_retry_valid) {
     return {
       label: 'Repaired JSON',
-      color: 'var(--amber)',
+      color: 'var(--amber-text)',
       bgColor: 'var(--amber-tint)',
     };
   }
   return {
     label: 'Schema Warning',
-    color: 'var(--rust)',
+    color: 'var(--rust-text)',
     bgColor: 'var(--rust-tint)',
   };
 }
@@ -42,7 +42,7 @@ export function MetricsMicroChip({ metrics }: MetricsMicroChipProps) {
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
-        className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors hover:bg-black/[0.02]"
+        className="pl-hover-surface inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors"
         style={{
           backgroundColor: 'var(--bg)',
           borderColor: 'var(--border)',
