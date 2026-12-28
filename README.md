@@ -2,7 +2,7 @@
 
 # PaperLens
 
-*Operationalizing **S. Keshav (2007) — How to Read a Paper** & **S. Keshav & Y. Ganjali (2026) — How to Read a Paper Using AI***
+*Operationalizing [**S. Keshav (2007) — How to Read a Paper**](https://doi.org/10.1145/1273445.1273458) & [**S. Keshav & Y. Ganjali (2026) — How to Read a Paper Using AI**](https://svr-sk818-web.cl.cam.ac.uk/keshav/images/Reading_Paper_Using_AI.pdf)*
 
 <img src="https://github.com/user-attachments/assets/0780f56c-270e-41ea-b4f7-953aa627cf62" alt="PaperLens Logo" width="270" />
 
@@ -90,8 +90,8 @@ Students and junior researchers frequently struggle to dissect dense scientific 
 
 PaperLens directly operationalizes two foundational works on scientific reading:
 
-1. **S. Keshav (2007) — *How to Read a Paper***: Introduces the Three-Pass Method and the **Five Cs** rubric (*Category, Context, Correctness, Contributions, Clarity*) to separate high-level triage from deep technical reconstruction.
-2. **S. Keshav & Y. Ganjali (2026) — *How to Read a Paper Using AI***: Adapts the methodology for the LLM era around two core engineering principles:
+1. **S. Keshav (2007) — [*How to Read a Paper*](https://doi.org/10.1145/1273445.1273458)** ([PDF](http://ccr.sigcomm.org/online/files/p83-keshavA.pdf)): Introduces the Three-Pass Method and the **Five Cs** rubric (*Category, Context, Correctness, Contributions, Clarity*) to separate high-level triage from deep technical reconstruction.
+2. **S. Keshav & Y. Ganjali (2026) — [*How to Read a Paper Using AI*](https://svr-sk818-web.cl.cam.ac.uk/keshav/images/Reading_Paper_Using_AI.pdf)** ([Web Post](https://svr-sk818-web.cl.cam.ac.uk/keshav/blog/posts/2026-12-04-how-to-read-a-paper-using-ai.html)): Adapts the methodology for the LLM era around two core engineering principles:
    - **AI Complementarity:** Never delegate a task whose output the human cannot verify. Every extracted claim, prerequisite, and grading critique in PaperLens is anchored to verbatim spans from the source PDF.
    - **AI-Aided Context Management:** Surfaces assumed background knowledge, situates the paper within prior and subsequent literature, and counters **echo chambers** by recommending contrasting perspectives.
 
@@ -132,9 +132,8 @@ PaperLens is evaluated across four quantitative and pedagogical dimensions:
 
 ## 6. References
 
-Keshav, S. (2007). How to Read a Paper. ACM SIGCOMM Computer Communication Review, 37(3), 83–84.
-
-Keshav, S., & Ganjali, Y. (2026). How to Read a Paper Using AI.
+1. Keshav, S. (2007). *How to Read a Paper.* ACM SIGCOMM Computer Communication Review, 37(3), 83–84. DOI: [10.1145/1273445.1273458](https://doi.org/10.1145/1273445.1273458) · [Open-Access PDF (SIGCOMM CCR)](http://ccr.sigcomm.org/online/files/p83-keshavA.pdf)
+2. Keshav, S., & Ganjali, Y. (2026). *How to Read a Paper Using AI.* University of Cambridge & University of Toronto. [Direct PDF (Cambridge)](https://svr-sk818-web.cl.cam.ac.uk/keshav/images/Reading_Paper_Using_AI.pdf) · [Web Post (December 4, 2026)](https://svr-sk818-web.cl.cam.ac.uk/keshav/blog/posts/2026-12-04-how-to-read-a-paper-using-ai.html)
 
 ---
 
