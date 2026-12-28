@@ -15,26 +15,37 @@
   --dropzone-bg: #1b2529;
   --border: rgba(164, 178, 175, 0.16);
   --border-dashed: rgba(164, 178, 175, 0.24);
-  --text: #dce3e1;
-  --muted: #93a09d;
+  --text: #e2e9e7;
+  --muted: #a3b2ae;
   --hover-bg: rgba(164, 178, 175, 0.1);
   --composer-fade-top: rgba(24, 32, 36, 0);
   --composer-fade-mid: rgba(24, 32, 36, 0.86);
 
   /* Brand Accent (Muted Forest Sage — same family as light mode, zero neon) */
-  --forest: #49786a;
+  --forest: #3f6e60;
   --forest-dark: #3b6357;
   --forest-hover: #5b8c7d;
   --forest-tint: rgba(73, 120, 106, 0.18);
-  --forest-contrast: #edf2f0;
-  --oak: #a68263;
+  --forest-contrast: #f2f7f5;
+  --forest-text: #86ccb5;
+  --forest-muted: #96c4b5;
+  --oak: #c9a382;
 
   /* Muted Semantic Tones */
   --amber: #b58b4c;
   --amber-tint: rgba(181, 139, 76, 0.14);
+  --amber-text: #e2bc78;
   --rust: #b56b60;
+  --rust-solid: #a64b3f;
   --rust-tint: rgba(181, 107, 96, 0.14);
   --rust-border: rgba(181, 107, 96, 0.28);
+  --rust-text: #eca397;
+
+  /* Surfaces & Controls */
+  --track-bg: rgba(164, 178, 175, 0.2);
+  --switch-off-bg: rgba(164, 178, 175, 0.28);
+  --modal-backdrop: rgba(8, 13, 16, 0.62);
+  --shadow-modal: 0 20px 50px rgba(4, 8, 10, 0.55);
 
   /* Terminal */
   --terminal-bg: #141c1e;
@@ -79,13 +90,23 @@
   --forest-hover: #36715e;
   --forest-tint: #e8efe9;
   --forest-contrast: #ffffff;
-  --oak: #9a6338;
+  --forest-text: #234e42;
+  --forest-muted: #36715e;
+  --oak: #915d34;
 
   --amber: #c88a2e;
   --amber-tint: #fcf4e3;
+  --amber-text: #8e6215;
   --rust: #a64b35;
+  --rust-solid: #a64b35;
   --rust-tint: #fbefee;
   --rust-border: #e8c5c1;
+  --rust-text: #a63d32;
+
+  --track-bg: #ece8df;
+  --switch-off-bg: #d8d2c6;
+  --modal-backdrop: rgba(40, 45, 42, 0.45);
+  --shadow-modal: 0 20px 50px rgba(40, 45, 42, 0.14);
 
   --terminal-bg: #1b2e28;
   --terminal-border: #2f5d50;
@@ -126,8 +147,12 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--forest);
+    outline: 2px solid var(--forest-text);
     outline-offset: 2px;
+  }
+
+  .katex {
+    color: inherit;
   }
 }
 
@@ -180,7 +205,11 @@
 
 .pl-hover-tint:hover:not(:disabled) {
   background-color: var(--forest-tint);
-  color: var(--forest);
+  color: var(--forest-text);
+}
+
+.pl-dropzone-hover:hover {
+  border-color: var(--forest-hover) !important;
 }
 
 .pl-hover-rust:hover:not(:disabled) {
@@ -220,7 +249,7 @@
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background-color: var(--forest);
+  background-color: var(--forest-text);
   animation: pl-typing-dot 1.25s ease-in-out infinite;
 }
 

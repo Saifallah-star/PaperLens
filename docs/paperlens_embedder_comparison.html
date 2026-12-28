@@ -1,0 +1,2651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaperLens — Bilingual Embedder Benchmark Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+:root {
+  /* Surface & Canvas Tokens — Warm Editorial Oat (never #FFFFFF or #000000) */
+  --theme-background-primary: #faf9f5;
+  --theme-background-secondary: #f0eee6;
+  --theme-foreground-primary: #141413;
+  --theme-foreground-muted: #5e5d59;
+
+  /* Anthropic Signature Brand Colors */
+  --color-clay-primary: #d97757;
+  --color-clay-interactive: #c6613f;
+  --color-oat: #e3dacc;
+  --color-olive: #788c5d;
+  --color-sky: #6a9bcc;
+  --color-fig: #c46686;
+
+  /* Semantic Statuses */
+  --color-task-human: #bdbaae;
+  --color-task-augmented: #918bd6;
+  --color-task-automated: #6a9bcc;
+  --color-task-visitor: #f0ac54;
+  --color-task-employed: #217d5d;
+
+  /* Neutral Gray Scale */
+  --color-gray-050: #faf9f5;
+  --color-gray-100: #f5f4ed;
+  --color-gray-150: #f0eee6;
+  --color-gray-200: #e8e6dc;
+  --color-gray-300: #d1cfc5;
+  --color-gray-400: #b0aea5;
+  --color-gray-500: #87867f;
+  --color-gray-600: #5e5d59;
+  --color-gray-700: #3d3d3a;
+  --color-gray-800: #262624;
+  --color-gray-850: #1f1e1d;
+  --color-gray-900: #1a1918;
+  --color-gray-950: #141413;
+
+  /* Typography Stacks */
+  --font-serif: "Newsreader", "Bitstream Charter", "Noto Serif", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Liberation Mono", monospace;
+  --font-arabic: "Noto Kufi Arabic", "Inter", sans-serif;
+
+  /* Fluid Scale Breakpoints */
+  --scale-min-bp: 390px;
+  --scale-max-bp: 1440px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  background: var(--theme-background-primary);
+  color: var(--theme-foreground-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--theme-background-primary);
+  color: var(--theme-foreground-primary);
+  line-height: 1.56;
+  padding: 0 0 64px;
+  font-feature-settings: "pnum" on, "lnum" on;
+}
+
+.top-nav-shell {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(250, 249, 245, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--color-gray-200);
+}
+
+.top-nav {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--theme-foreground-primary);
+}
+
+.brand-wordmark {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variation-settings: "opsz" 24;
+  line-height: 1;
+}
+.brand-wordmark span { color: var(--color-clay-primary); }
+.brand-edition {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--theme-foreground-muted);
+  border-left: 1px solid var(--color-gray-300);
+  padding-left: 10px;
+}
+
+.report-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.report-tab {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  color: var(--theme-foreground-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 11px;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.report-tab:hover {
+  color: var(--theme-foreground-primary);
+  background: var(--theme-background-secondary);
+  border-color: var(--color-gray-300);
+}
+
+.report-tab.active {
+  color: var(--theme-background-primary);
+  background: var(--color-clay-primary);
+  border-color: var(--color-clay-interactive);
+}
+
+.container {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Blueprint Hero Masthead */
+.hero-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 36px 28px 28px;
+  margin: 24px 0 24px;
+  background: var(--theme-background-primary);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 10px;
+}
+
+.paper-grid-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px 28px;
+}
+
+.eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-clay-interactive);
+  background: var(--theme-background-primary);
+  padding: 2px 6px 2px 0;
+  margin-bottom: 8px;
+}
+
+h1.editorial-h1 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-feature-settings: "pnum" on, "lnum" on, "liga" on;
+  font-variation-settings: "opsz" 72;
+  color: var(--theme-foreground-primary);
+  --size-base: 32px;
+  --size-desktop: 48px;
+  font-size: clamp(
+    var(--size-base),
+    calc(var(--size-base) + (var(--size-desktop) - var(--size-base)) * ((100vw - var(--scale-min-bp)) / (var(--scale-max-bp) - var(--scale-min-bp)))),
+    var(--size-desktop)
+  );
+  max-width: 780px;
+}
+
+.subtitle {
+  font-family: var(--font-sans);
+  color: var(--theme-foreground-muted);
+  --size-base: 14.5px;
+  --size-desktop: 16.5px;
+  font-size: clamp(
+    var(--size-base),
+    calc(var(--size-base) + (var(--size-desktop) - var(--size-base)) * ((100vw - var(--scale-min-bp)) / (var(--scale-max-bp) - var(--scale-min-bp)))),
+    var(--size-desktop)
+  );
+  line-height: 1.5;
+  margin-top: 10px;
+  max-width: 720px;
+}
+
+.env-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 400px;
+  justify-content: flex-end;
+}
+
+.pill {
+  background: var(--theme-background-secondary);
+  border: 1px solid var(--color-gray-300);
+  color: var(--color-gray-700);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-feature-settings: "lnum" on, "tnum" on;
+  white-space: nowrap;
+}
+
+.ink-rule-slot {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 12px;
+  margin-top: 22px;
+}
+
+/* Editorial Verdict Banner */
+.verdict {
+  background: var(--theme-background-secondary);
+  border: 1px solid var(--color-gray-300);
+  border-left: 4px solid var(--color-clay-primary);
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 20px;
+  align-items: center;
+}
+
+.verdict h2 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  font-variation-settings: "opsz" 36;
+  color: var(--theme-foreground-primary);
+  margin-bottom: 6px;
+}
+
+.verdict p {
+  font-size: 14px;
+  color: var(--color-gray-700);
+  max-width: 820px;
+  line-height: 1.6;
+}
+
+.verdict code, p code {
+  font-family: var(--font-mono);
+  background: var(--color-oat);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--theme-foreground-primary);
+  font-size: 12.5px;
+  font-feature-settings: "lnum" on, "tnum" on;
+}
+
+.hl-clay {
+  background: rgba(217, 119, 87, 0.22);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.hl-olive {
+  background: rgba(120, 140, 93, 0.22);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.verdict-kpi {
+  text-align: right;
+  padding-left: 22px;
+  border-left: 1px solid var(--color-gray-300);
+  min-width: 170px;
+}
+
+.verdict-kpi .big {
+  font-family: var(--font-mono);
+  font-feature-settings: "lnum" on, "tnum" on;
+  font-size: 36px;
+  font-weight: 600;
+  color: var(--color-olive);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.verdict-kpi .big.clay { color: var(--color-clay-interactive); }
+
+.verdict-kpi .lbl {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--theme-foreground-muted);
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+/* Section Headers */
+.section-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 34px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-gray-200);
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 22px;
+  letter-spacing: -0.015em;
+  font-variation-settings: "opsz" 32;
+  color: var(--theme-foreground-primary);
+}
+
+.section-title .num {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: var(--theme-foreground-primary);
+  color: var(--theme-background-primary);
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-feature-settings: "lnum" on, "tnum" on;
+}
+
+/* KPI Strip */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.kpi-card {
+  background: var(--color-gray-100);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 8px;
+  padding: 15px 17px;
+}
+
+.kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.kpi-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--theme-foreground-muted);
+}
+
+.delta-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-feature-settings: "lnum" on, "tnum" on;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.delta-good {
+  background: rgba(120, 140, 93, 0.16);
+  color: #3f5228;
+  border: 1px solid rgba(120, 140, 93, 0.42);
+}
+
+.delta-neutral {
+  background: rgba(240, 172, 84, 0.22);
+  color: #7c4d0e;
+  border: 1px solid rgba(240, 172, 84, 0.52);
+}
+
+.delta-bad {
+  background: rgba(196, 102, 134, 0.16);
+  color: #822b49;
+  border: 1px solid rgba(196, 102, 134, 0.42);
+}
+
+.kpi-values {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-feature-settings: "lnum" on, "tnum" on;
+  flex-wrap: wrap;
+}
+
+.kpi-before { font-size: 14px; color: var(--color-gray-500); font-weight: 500; }
+.kpi-arrow { color: var(--color-clay-primary); font-size: 14px; font-weight: 700; }
+.kpi-after { font-size: 22px; color: var(--theme-foreground-primary); font-weight: 600; letter-spacing: -0.02em; }
+.kpi-note { font-size: 12px; color: var(--theme-foreground-muted); margin-top: 6px; line-height: 1.4; }
+
+/* Cards & Panels */
+.cards-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.charts-grid-2, .two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.model-card, .panel, .chart-card {
+  background: var(--color-gray-100);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.model-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+}
+
+.model-card h3, .panel h3, .chart-head h4 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  color: var(--theme-foreground-primary);
+  letter-spacing: -0.01em;
+}
+
+.model-card h3 { font-size: 22px; font-variation-settings: "opsz" 32; }
+.panel h3 { font-size: 19px; font-variation-settings: "opsz" 28; }
+.chart-head h4 { font-size: 17px; font-variation-settings: "opsz" 24; }
+
+.model-id {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--theme-foreground-muted);
+  word-break: break-word;
+  margin-top: 2px;
+}
+
+.panel-head, .chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.desc, .chart-sub {
+  font-size: 12.5px;
+  color: var(--theme-foreground-muted);
+  line-height: 1.48;
+}
+
+.hint {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--theme-foreground-muted);
+  background: var(--theme-background-secondary);
+  border: 1px solid var(--color-gray-300);
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* Segmented Controls */
+.btn-group {
+  display: inline-flex;
+  background: var(--theme-background-secondary);
+  border: 1px solid var(--color-gray-300);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--theme-foreground-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.seg-btn:hover { color: var(--theme-foreground-primary); }
+.seg-btn.active {
+  background: var(--color-clay-primary);
+  color: var(--theme-background-primary);
+}
+
+/* Masked Blueprint Chart Stage */
+.blueprint-box {
+  position: relative;
+  overflow: hidden;
+  background: var(--theme-background-primary);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.blueprint-box svg.chart-svg, .blueprint-box svg.radar-svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.svg-box {
+  background: var(--theme-background-primary);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 6px;
+  padding: 10px;
+  position: relative;
+  overflow: hidden;
+}
+
+.svg-box svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.radar-dot { cursor: pointer; }
+
+/* Mini Stats & Bars */
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat-box, .tele-box {
+  background: var(--theme-background-primary);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 6px;
+  padding: 9px 11px;
+}
+
+.stat-label, .tele-lbl {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--theme-foreground-muted);
+}
+
+.stat-val, .tele-val {
+  display: block;
+  font-family: var(--font-mono);
+  font-feature-settings: "lnum" on, "tnum" on;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--theme-foreground-primary);
+  margin-top: 2px;
+}
+
+.stat-val small { font-size: 11px; font-weight: 500; color: var(--theme-foreground-muted); }
+
+.vram-section { display: flex; flex-direction: column; gap: 6px; }
+.vram-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--theme-foreground-muted);
+  font-family: var(--font-mono);
+  font-feature-settings: "lnum" on, "tnum" on;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vram-track, .bar-track {
+  width: 100%;
+  height: 10px;
+  background: var(--color-gray-200);
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid var(--color-gray-300);
+}
+.vram-fill, .bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.28s ease;
+  mix-blend-mode: multiply;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 122px minmax(0, 1fr) 84px;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+.bar-row.compact { grid-template-columns: 108px minmax(0, 1fr) 74px; margin-top: 6px; }
+.bar-name, .bar-lbl {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-gray-700);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-num, .bar-val {
+  font-family: var(--font-mono);
+  font-feature-settings: "lnum" on, "tnum" on;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  color: var(--theme-foreground-primary);
+  white-space: nowrap;
+}
+
+.compare-list, .task-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.metric-block, .task-bar-item {
+  background: var(--theme-background-primary);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 6px;
+  padding: 11px 13px;
+}
+
+.metric-block-head, .task-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.metric-block-title, .task-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--theme-foreground-primary);
+}
+.task-sub {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--theme-foreground-muted);
+  margin-left: 6px;
+}
+.task-num {
+  font-family: var(--font-mono);
+  font-feature-settings: "lnum" on, "tnum" on;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--theme-foreground-primary);
+}
+
+.notes-block {
+  border-top: 1px solid var(--color-gray-200);
+  padding-top: 12px;
+  font-size: 12.5px;
+  color: var(--color-gray-700);
+}
+.notes-title {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 6px 0 4px;
+}
+.notes-title.good { color: #3f5228; }
+.notes-title.warn { color: #8c4128; margin-top: 10px; }
+.notes-block ul { padding-left: 16px; display: flex; flex-direction: column; gap: 4px; line-height: 1.48; }
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--theme-foreground-muted);
+}
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  display: inline-block;
+  border: 1px solid rgba(20, 20, 19, 0.25);
+}
+
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.stacked-bar {
+  width: 100%;
+  height: 18px;
+  display: flex;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--color-gray-300);
+  margin: 8px 0 6px;
+}
+.stacked-seg { height: 100%; }
+
+/* Token Chips (Arabic Tokenizer Audit) */
+.arabic-sample {
+  font-family: var(--font-arabic);
+  direction: rtl;
+  unicode-bidi: isolate;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--theme-foreground-primary);
+  background: var(--theme-background-secondary);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 5px;
+  padding: 7px 10px;
+  margin: 6px 0 8px;
+}
+
+.tok-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  direction: rtl;
+  margin-top: 6px;
+}
+.tok-chip {
+  font-family: var(--font-arabic), var(--font-mono);
+  font-size: 11.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--theme-background-primary);
+  border: 1px solid var(--color-gray-300);
+  color: var(--theme-foreground-primary);
+}
+.tok-chip.good {
+  background: rgba(120, 140, 93, 0.14);
+  border-color: rgba(120, 140, 93, 0.45);
+  color: #354720;
+}
+.tok-chip.bad {
+  background: rgba(196, 102, 134, 0.16);
+  border-color: rgba(196, 102, 134, 0.5);
+  color: #7d2543;
+}
+.tok-chip.unk {
+  font-family: var(--font-mono);
+  direction: ltr;
+  background: var(--color-fig);
+  border-color: #9e3d5f;
+  color: var(--theme-background-primary);
+  font-weight: 600;
+}
+
+/* Migration Flow */
+.flow-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 6px;
+}
+.flow-step {
+  background: var(--theme-background-primary);
+  border: 1px solid var(--color-gray-200);
+  border-top: 3px solid var(--color-clay-primary);
+  border-radius: 6px;
+  padding: 13px 14px;
+}
+.flow-step .step-k {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--color-clay-interactive);
+  text-transform: uppercase;
+}
+.flow-step h4 {
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 500;
+  margin: 4px 0;
+  color: var(--theme-foreground-primary);
+}
+.flow-step p { font-size: 12px; color: var(--theme-foreground-muted); line-height: 1.48; }
+
+/* Warm Graphite Terminal */
+.log-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+.log-search {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 7px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--color-gray-300);
+  background: var(--theme-background-primary);
+  color: var(--theme-foreground-primary);
+  min-width: 240px;
+}
+.log-search:focus { outline: 2px solid var(--color-clay-primary); outline-offset: 1px; }
+
+.terminal {
+  background: var(--color-gray-850);
+  color: var(--theme-background-primary);
+  border: 1px solid var(--color-gray-700);
+  border-radius: 6px;
+  padding: 16px 18px;
+  font-family: var(--font-mono);
+  font-feature-settings: "lnum" on, "tnum" on;
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-x: auto;
+}
+.log-line.hidden { display: none; }
+.log-line.hl { background: rgba(217, 119, 87, 0.24); border-radius: 2px; padding: 0 3px; }
+.log-head { color: #e3dacc; font-weight: 600; text-decoration: underline; text-decoration-color: #d97757; }
+.log-dim { color: #b0aea5; }
+.log-ok { color: #a9c785; font-weight: 600; }
+.log-warn { color: #f0ac54; font-weight: 600; }
+.log-err { color: #e692af; font-weight: 600; }
+
+/* Tables */
+.table-wrap {
+  background: var(--color-gray-100);
+  border: 1px solid var(--color-gray-200);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th, td {
+  padding: 11px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-gray-200);
+  white-space: nowrap;
+  font-feature-settings: "lnum" on, "tnum" on;
+}
+th {
+  background: var(--theme-background-secondary);
+  color: var(--color-gray-700);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1.5px solid var(--color-gray-300);
+}
+tr:last-child td { border-bottom: none; }
+td.mono { font-family: var(--font-mono); font-weight: 600; color: var(--theme-foreground-primary); }
+.winner-row { background: rgba(120, 140, 93, 0.11); }
+.ref-row.hidden { display: none; }
+.chip-pass { color: #354720; font-weight: 600; font-family: var(--font-mono); font-size: 12px; }
+.chip-mid { color: #8c4d10; font-weight: 600; font-family: var(--font-mono); font-size: 12px; }
+.chip-fail { color: #822b49; font-weight: 600; font-family: var(--font-mono); font-size: 12px; }
+
+/* Callout Note */
+.editorial-note {
+  margin-top: 14px;
+  background: var(--theme-background-secondary);
+  border: 1px solid var(--color-gray-300);
+  border-left: 3px solid var(--color-sky);
+  border-radius: 6px;
+  padding: 12px 15px;
+  font-size: 12.5px;
+  color: var(--color-gray-700);
+  line-height: 1.55;
+}
+.editorial-note.warn { border-left-color: var(--color-clay-primary); }
+
+/* Tooltip */
+#tooltip {
+  position: fixed;
+  pointer-events: none;
+  background: var(--color-gray-900);
+  color: var(--theme-background-primary);
+  border: 1px solid var(--color-clay-primary);
+  padding: 7px 11px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-feature-settings: "lnum" on, "tnum" on;
+  box-shadow: 0 8px 22px rgba(20, 20, 19, 0.24);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 999;
+  max-width: 340px;
+  line-height: 1.4;
+}
+
+footer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-gray-300);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--theme-foreground-muted);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+footer code { color: var(--color-clay-interactive); font-weight: 600; }
+
+/* Responsive */
+@media (max-width: 1040px) {
+  .cards-grid-3 { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .charts-grid-2, .two-col { grid-template-columns: 1fr; }
+  .verdict { grid-template-columns: 1fr; }
+  .verdict-kpi {
+    text-align: left;
+    padding-left: 0;
+    border-left: none;
+    border-top: 1px solid var(--color-gray-300);
+    padding-top: 12px;
+  }
+  .env-pills { justify-content: flex-start; max-width: none; }
+}
+@media (max-width: 620px) {
+  .kpi-grid, .flow-grid, .telemetry-grid { grid-template-columns: 1fr; }
+  .bar-row { grid-template-columns: 96px minmax(0, 1fr) 72px; }
+  .hero-stage { padding: 24px 18px 20px; }
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .report-tab, .seg-btn, .vram-fill, .bar-fill, #tooltip {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* === Anthropic Scrollytelling & Motion Engine (modeled on example.mp4) === */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+.top-nav-progress {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 0%;
+  background: linear-gradient(90deg, var(--color-sky), var(--color-olive), var(--color-clay-primary));
+  pointer-events: none;
+  z-index: 45;
+}
+
+/* Full-bleed Hero Trajectory Fan (00:01 in example.mp4) */
+.hero-fan-band {
+  position: relative;
+  width: 100%;
+  min-height: min(76vh, 660px);
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  background: var(--theme-background-primary);
+  border-bottom: 1px solid var(--color-gray-300);
+}
+.hero-fan-canvas {
+  position: relative;
+  flex: 1 1 60%;
+  min-height: 440px;
+  overflow: hidden;
+}
+.hero-fan-canvas svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.hero-fan-copy {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 min(460px, 42%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 52px clamp(24px, 4vw, 56px) 52px clamp(20px, 2.8vw, 40px);
+  background: linear-gradient(90deg, rgba(250,249,245,0) 0%, rgba(250,249,245,0.92) 14%, var(--theme-background-primary) 28%);
+}
+.hero-fan-copy .eyebrow {
+  display: inline-block;
+  margin-bottom: 14px;
+}
+.hero-fan-copy .hero-title {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-variation-settings: "opsz" 72;
+  letter-spacing: -0.025em;
+  line-height: 1.07;
+  color: var(--theme-foreground-primary);
+  font-size: clamp(32px, calc(32px + 20 * ((100vw - 390px) / 1050)), 52px);
+  margin-bottom: 16px;
+}
+.hero-fan-copy .hero-lead {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.56;
+  color: var(--theme-foreground-muted);
+  margin-bottom: 20px;
+}
+.hero-fan-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.hero-fan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-top: 2px;
+}
+.hero-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--theme-foreground-primary);
+  border-bottom: 1.5px solid var(--color-clay-primary);
+  padding-bottom: 2px;
+  transition: color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+.hero-link:hover {
+  color: var(--color-clay-interactive);
+  transform: translateY(-1px);
+}
+.hero-link.secondary {
+  color: var(--theme-foreground-muted);
+  border-bottom-color: var(--color-gray-400);
+}
+.hero-link.secondary:hover {
+  color: var(--theme-foreground-primary);
+  border-bottom-color: var(--theme-foreground-primary);
+}
+.hero-fan-date {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--theme-foreground-muted);
+  margin-bottom: 10px;
+}
+.hero-scroll-cue {
+  position: absolute;
+  bottom: 16px;
+  left: 28px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--theme-foreground-muted);
+  background: rgba(250,249,245,0.88);
+  border: 1px solid var(--color-gray-300);
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+.hero-curve-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: heroCurveDraw 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes heroCurveDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Sticky Scrollytelling Band (00:03 - 00:23 in example.mp4) */
+.scrolly-section {
+  position: relative;
+  width: 100%;
+  background: var(--theme-background-primary);
+  border-bottom: 1px solid var(--color-gray-300);
+  --scrolly-prog: 0;
+}
+.scrolly-sticky {
+  position: sticky;
+  top: 56px;
+  height: calc(100vh - 56px);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+  z-index: 1;
+  background: var(--theme-background-primary);
+}
+.scrolly-bg-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(135,134,127,0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(135,134,127,0.16) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+.scrolly-stage-frame {
+  position: relative;
+  z-index: 2;
+  width: min(64vw, 880px);
+  height: min(76vh, 580px);
+  margin-right: clamp(20px, 4vw, 64px);
+  display: flex;
+  flex-direction: column;
+  background: rgba(250, 249, 245, 0.94);
+  border: 1px solid var(--color-gray-300);
+  border-radius: 10px;
+  box-shadow: 0 18px 46px rgba(20, 20, 19, 0.06);
+  padding: 20px 22px 16px;
+}
+.scrolly-stage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-gray-200);
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.scrolly-stage-title {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--theme-foreground-primary);
+}
+.scrolly-stage-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--theme-foreground-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.scrolly-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.scrolly-canvas-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.scrolly-stage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-gray-200);
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--theme-foreground-muted);
+  flex-wrap: wrap;
+}
+.scrolly-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.scrolly-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.scrolly-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+/* Mosaic / Grid Tiles (example.mp4 task grid morph) */
+.tile-cell {
+  transition: fill 480ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease, transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.scrolly-series {
+  transition: opacity 420ms ease;
+}
+
+/* Beat Progress Rail (Right edge of sticky frame) */
+.scrolly-rail {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+.scrolly-rail button {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-gray-400);
+  background: var(--theme-background-primary);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.scrolly-rail button.active {
+  background: var(--color-clay-primary);
+  border-color: var(--color-clay-primary);
+  transform: scale(1.3);
+}
+
+/* Floating Left-Column Narrative Beat Cards (scroll over pinned stage!) */
+.scrolly-steps {
+  position: relative;
+  z-index: 10;
+  margin-top: calc(-1 * (100vh - 56px));
+  padding: 10vh 0 22vh clamp(18px, 3.6vw, 56px);
+  width: min(370px, 34vw);
+  pointer-events: none;
+}
+.scrolly-beat {
+  min-height: 76vh;
+  display: flex;
+  align-items: center;
+}
+.scrolly-beat-card {
+  pointer-events: auto;
+  width: 100%;
+  background: rgba(250, 249, 245, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--color-gray-300);
+  border-left: 3px solid var(--color-gray-300);
+  border-radius: 8px;
+  padding: 20px 22px;
+  box-shadow: 0 12px 32px rgba(20, 20, 19, 0.08);
+  opacity: 0.42;
+  transform: translateY(10px);
+  transition: opacity 320ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1), border-color 280ms ease, box-shadow 280ms ease;
+}
+.scrolly-beat-card.active {
+  opacity: 1;
+  transform: translateY(0);
+  border-left-color: var(--color-clay-primary);
+  box-shadow: 0 18px 42px rgba(20, 20, 19, 0.12);
+}
+.scrolly-beat-num {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-clay-interactive);
+  margin-bottom: 8px;
+}
+.scrolly-beat-card h3 {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  color: var(--theme-foreground-primary);
+  margin-bottom: 9px;
+}
+.scrolly-beat-card p {
+  font-size: 13.8px;
+  line-height: 1.56;
+  color: var(--theme-foreground-muted);
+  margin-bottom: 0;
+}
+.scrolly-beat-card p strong { color: var(--theme-foreground-primary); }
+.scrolly-beat-stat {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--color-gray-300);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--theme-foreground-primary);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.scrolly-beat-stat em {
+  font-style: normal;
+  color: var(--color-olive);
+  font-weight: 700;
+}
+.scrolly-beat-stat em.clay { color: var(--color-clay-interactive); }
+.scrolly-beat-stat em.fig { color: #8c2d50; }
+
+/* Scroll-Triggered Reveals for Deep-Dive Dashboard Sections */
+.pl-reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pl-reveal.in-view {
+  opacity: 1;
+  transform: translateY(0);
+}
+.bar-fill, .vram-fill {
+  transform-origin: left center;
+}
+.pl-reveal .bar-fill,
+.pl-reveal .vram-fill {
+  transform: scaleX(0);
+  transition: transform 760ms cubic-bezier(0.22, 1, 0.36, 1) 120ms;
+}
+.pl-reveal.in-view .bar-fill,
+.pl-reveal.in-view .vram-fill {
+  transform: scaleX(1);
+}
+
+/* Closing Converging Curves + Dark Editorial Footer (00:38 - 00:41 in example.mp4) */
+.closing-band {
+  position: relative;
+  width: 100%;
+  margin-top: 48px;
+  background: var(--theme-background-primary);
+  border-top: 1px solid var(--color-gray-300);
+  overflow: hidden;
+}
+.closing-curves-wrap {
+  position: relative;
+  width: 100%;
+  height: 220px;
+  background-image:
+    linear-gradient(to right, rgba(135,134,127,0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(135,134,127,0.14) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+.closing-curves-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.closing-colophon {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+  text-align: left;
+}
+.closing-colophon h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--theme-foreground-primary);
+  margin-bottom: 12px;
+}
+.closing-colophon p {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--theme-foreground-muted);
+}
+.anthropic-dark-footer {
+  background: #141413;
+  color: #e8e6dc;
+  padding: 36px 24px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.anthropic-dark-footer-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.anthropic-dark-footer a {
+  color: #e8e6dc;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(232,230,220,0.28);
+  padding-bottom: 1px;
+  margin-left: 16px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.anthropic-dark-footer a:hover {
+  color: var(--color-clay-primary);
+  border-bottom-color: var(--color-clay-primary);
+}
+.anthropic-dark-footer .footer-brand {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  color: #faf9f5;
+}
+.anthropic-dark-footer .footer-brand span { color: var(--color-clay-primary); }
+
+/* Keep container spacing snug after scrollytelling band */
+body { padding-bottom: 0 !important; }
+.container.after-scrolly { padding-top: 36px; }
+.container.after-scrolly footer { display: none; }
+
+/* Responsive adjustments */
+@media (max-width: 1020px) {
+  .hero-fan-band { flex-direction: column; min-height: auto; }
+  .hero-fan-canvas { min-height: 280px; width: 100%; }
+  .hero-fan-copy {
+    flex: 1 1 auto;
+    width: 100%;
+    padding: 30px 22px 34px;
+    background: var(--theme-background-primary);
+  }
+  .scrolly-sticky {
+    height: 52vh;
+    min-height: 360px;
+    justify-content: center;
+    padding: 12px;
+  }
+  .scrolly-stage-frame {
+    width: 100%;
+    height: 100%;
+    margin-right: 0;
+  }
+  .scrolly-rail { display: none; }
+  .scrolly-steps {
+    margin-top: 0;
+    width: 100%;
+    max-width: 680px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 24px 16px 48px;
+  }
+  .scrolly-beat {
+    min-height: auto;
+    margin-bottom: 20px;
+  }
+  .scrolly-beat-card { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-curve-draw { stroke-dashoffset: 0 !important; animation: none !important; }
+  .pl-reveal, .pl-reveal .bar-fill, .pl-reveal .vram-fill {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .scrolly-beat-card { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .tile-cell, .scrolly-series { transition: none !important; }
+}
+
+
+/* Keep old hero-stage compact as a clean Deep-Dive section opener */
+.container.after-scrolly > .hero-stage {
+  display: none;
+}
+.deep-dive-opener {
+  margin: 4px 0 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-gray-300);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.deep-dive-opener h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 2.6vw, 30px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--theme-foreground-primary);
+}
+.deep-dive-opener span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--theme-foreground-muted);
+}
+.scrolly-sticky { top: var(--nav-h, 56px); height: calc(100vh - var(--nav-h, 56px)); }
+.scrolly-steps { margin-top: calc(-1 * (100vh - var(--nav-h, 56px))); }
+
+</style>
+</head>
+<body>
+  <div id="tooltip" role="tooltip"></div>
+  
+  <div class="top-nav-shell">
+    <nav class="top-nav" aria-label="PaperLens Evaluation Reports">
+      <a class="brand-mark" href="paperlens_model_comparison.html">
+        <span class="brand-wordmark">Paper<span>Lens</span></span>
+        <span class="brand-edition">Evaluation Archive</span>
+      </a>
+      <div class="report-nav">
+        <a class="report-tab" href="paperlens_model_comparison.html">01 · LLM Selection</a>
+      <a class="report-tab" href="paperlens_qlora_ablation_report.html">02 · QLoRA Ablation</a>
+      <a class="report-tab active" href="paperlens_embedder_comparison.html">03 · Bilingual Embedder</a>
+      </div>
+    </nav>
+  </div>
+
+    <section class="hero-fan-band" data-paper-grid>
+      <div class="hero-fan-canvas" aria-hidden="true">
+        <svg viewBox="0 0 860 560" preserveAspectRatio="xMidYMid slice">
+          <line x1="70" y1="50" x2="70" y2="510" stroke="#87867f" stroke-opacity="0.35" stroke-width="1"/>
+          <line x1="70" y1="510" x2="830" y2="510" stroke="#87867f" stroke-opacity="0.35" stroke-width="1"/>
+          <text x="82" y="72" fill="#5e5d59" font-family="JetBrains Mono, monospace" font-size="11">100% AR → EN Top-3 Recall (top_k=3 RAG)</text>
+          <text x="82" y="496" fill="#5e5d59" font-family="JetBrains Mono, monospace" font-size="11">Arabic Query → English Paper Chunks (384-dim FlatIP)</text>
+          <!-- E5 climbing smoothly to 100% Top-3; BGE stalling at 28.6% -->
+          <path class="hero-curve-draw" pathLength="100" d="M 0 430 C 170 422, 310 186, 860 88" fill="none" stroke="#788c5d" stroke-width="3.8" stroke-linecap="round" style="animation-delay:0.06s; mix-blend-mode:multiply;"/>
+          <path class="hero-curve-draw" pathLength="100" d="M 0 430 C 200 416, 360 228, 860 128" fill="none" stroke="#788c5d" stroke-width="2.1" stroke-opacity="0.52" style="animation-delay:0.20s; mix-blend-mode:multiply;"/>
+          <path class="hero-curve-draw" pathLength="100" d="M 0 430 C 210 426, 400 288, 860 228" fill="none" stroke="#d97757" stroke-width="2.9" stroke-linecap="round" style="animation-delay:0.28s; mix-blend-mode:multiply;"/>
+          <path class="hero-curve-draw" pathLength="100" d="M 0 430 C 240 432, 430 416, 860 398" fill="none" stroke="#6a9bcc" stroke-width="2.7" stroke-linecap="round" style="animation-delay:0.40s; mix-blend-mode:multiply;"/>
+          <path class="hero-curve-draw" pathLength="100" d="M 0 430 C 260 442, 450 456, 860 462" fill="none" stroke="#c46686" stroke-width="2.8" stroke-linecap="round" style="animation-delay:0.48s; mix-blend-mode:multiply;"/>
+          <circle cx="764" cy="108" r="7.5" fill="#788c5d" stroke="#faf9f5" stroke-width="2"/>
+          <text x="748" y="100" fill="#354720" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" text-anchor="end">multilingual-e5-small · 100.0% Top-3</text>
+          <circle cx="764" cy="240" r="6" fill="#d97757" stroke="#faf9f5" stroke-width="2"/>
+          <text x="748" y="232" fill="#a84324" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" text-anchor="end">AR Top-1 Recall · 57.1% (4/7 exact)</text>
+          <circle cx="764" cy="404" r="6" fill="#6a9bcc" stroke="#faf9f5" stroke-width="2"/>
+          <text x="748" y="394" fill="#234a70" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" text-anchor="end">bge-small-en · 28.6% Top-3 (collapses)</text>
+          <circle cx="764" cy="458" r="5" fill="#c46686" stroke="#faf9f5" stroke-width="2"/>
+          <text x="748" y="479" fill="#7d2543" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="end">bge AR Top-1 · 14.3% + 1 [UNK]/query</text>
+        </svg>
+        <div class="hero-scroll-cue">↓ Scroll through the bilingual swap</div>
+      </div>
+      <div class="hero-fan-copy" data-paper-mask>
+        <div class="hero-fan-date">Phase 4 · Benchmark Report 03</div>
+        <span class="eyebrow">English-Only vs. Multilingual Embedder</span>
+        <h1 class="hero-title">Unlocking Arabic queries without paying a speed tax</h1>
+        <p class="hero-lead">Swapping <code>BAAI/bge-small-en-v1.5</code> for <code>intfloat/multilingual-e5-small</code> eliminates Arabic <code>[UNK]</code> tokens, boosts AR → EN Top-3 recall to <strong>100%</strong>, and runs <strong>20% faster</strong> on CPU.</p>
+        <div class="hero-fan-meta">
+          <span class="pill">0 GB VRAM (CPU)</span>
+          <span class="pill">384-dim Parity</span>
+          <span class="pill">16.16 ms Mean</span>
+        </div>
+        <div class="hero-fan-actions">
+          <a class="hero-link" href="#scrolly-embedder">Explore interactive story ↓</a>
+          <a class="hero-link secondary" href="#deep-dive">Jump to full tables →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="scrolly-section" id="scrolly-embedder" aria-label="Interactive bilingual embedder walkthrough">
+      <div class="scrolly-sticky">
+        <div class="scrolly-bg-grid" aria-hidden="true"></div>
+        <div class="scrolly-stage-frame">
+          <div class="scrolly-stage-head">
+            <span class="scrolly-stage-title">Cross-Lingual Retrieval Grid &amp; Calibration Gates</span>
+            <span class="scrolly-stage-kicker" data-beat-counter>BEAT 1 / 4</span>
+          </div>
+          <div class="scrolly-canvas-wrap">
+            <svg viewBox="0 0 680 390" id="embScrollySvg" role="img" aria-label="7 Arabic and 7 English queries across bge-small-en vs multilingual-e5-small plus dual calibration gates">
+              <!-- Layer A: 7 AR + 7 EN Query Tile Grid (Beats 1-3) -->
+              <g id="embGridLayer" style="transition: opacity 420ms ease;">
+                <text x="68" y="66" fill="#5e5d59" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600">AR → EN CROSS-LINGUAL QUERIES (7 TESTS · TARGET: top_k=3)</text>
+                <text x="68" y="154" fill="#5e5d59" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600">EN → EN MONOLINGUAL QUERIES (7 TESTS · TARGET: top_k=3)</text>
+                <rect class="tile-cell" data-etile="ar-0" x="68" y="82" width="64" height="50" rx="5" fill="#bdbaae"/><text x="100" y="111" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">3.2.1</text><rect class="tile-cell" data-etile="en-0" x="68" y="168" width="64" height="50" rx="5" fill="#bdbaae"/><text x="100" y="197" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">3.2.1</text><rect class="tile-cell" data-etile="ar-1" x="146" y="82" width="64" height="50" rx="5" fill="#bdbaae"/><text x="178" y="111" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">3.2.2</text><rect class="tile-cell" data-etile="en-1" x="146" y="168" width="64" height="50" rx="5" fill="#bdbaae"/><text x="178" y="197" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">3.2.2</text><rect class="tile-cell" data-etile="ar-2" x="224" y="82" width="64" height="50" rx="5" fill="#bdbaae"/><text x="256" y="111" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">3.5</text><rect class="tile-cell" data-etile="en-2" x="224" y="168" width="64" height="50" rx="5" fill="#bdbaae"/><text x="256" y="197" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">3.5</text><rect class="tile-cell" data-etile="ar-3" x="302" y="82" width="64" height="50" rx="5" fill="#bdbaae"/><text x="334" y="111" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">1 Intro</text><rect class="tile-cell" data-etile="en-3" x="302" y="168" width="64" height="50" rx="5" fill="#bdbaae"/><text x="334" y="197" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">1 Intro</text><rect class="tile-cell" data-etile="ar-4" x="380" y="82" width="64" height="50" rx="5" fill="#bdbaae"/><text x="412" y="111" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">6.1 BLEU</text><rect class="tile-cell" data-etile="en-4" x="380" y="168" width="64" height="50" rx="5" fill="#bdbaae"/><text x="412" y="197" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">6.1 BLEU</text><rect class="tile-cell" data-etile="ar-5" x="458" y="82" width="64" height="50" rx="5" fill="#bdbaae"/><text x="490" y="111" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">5.3 Opt</text><rect class="tile-cell" data-etile="en-5" x="458" y="168" width="64" height="50" rx="5" fill="#bdbaae"/><text x="490" y="197" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">5.3 Opt</text><rect class="tile-cell" data-etile="ar-6" x="536" y="82" width="64" height="50" rx="5" fill="#bdbaae"/><text x="568" y="111" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">5.4 Reg</text><rect class="tile-cell" data-etile="en-6" x="536" y="168" width="64" height="50" rx="5" fill="#bdbaae"/><text x="568" y="197" fill="#141413" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="middle">5.4 Reg</text>
+                <!-- Live Recall + Latency Readout Strip -->
+                <g transform="translate(68, 250)">
+                  <rect x="0" y="0" width="532" height="106" rx="8" fill="#f5f4ed" stroke="#d1cfc5"/>
+                  <text x="20" y="26" fill="#5e5d59" font-family="JetBrains Mono, monospace" font-size="10">AR → EN TOP-3 RECALL</text>
+                  <text id="embRecallReadout" x="20" y="58" fill="#141413" font-family="Newsreader, Georgia, serif" font-size="30" font-weight="500">—</text>
+                  <line x1="200" y1="16" x2="200" y2="90" stroke="#d1cfc5"/>
+                  <text x="220" y="26" fill="#5e5d59" font-family="JetBrains Mono, monospace" font-size="10">ARABIC [UNK] TOKENS</text>
+                  <text id="embUnkReadout" x="220" y="58" fill="#141413" font-family="Newsreader, Georgia, serif" font-size="30" font-weight="500">—</text>
+                  <line x1="382" y1="16" x2="382" y2="90" stroke="#d1cfc5"/>
+                  <text x="400" y="26" fill="#5e5d59" font-family="JetBrains Mono, monospace" font-size="10">QUERY MEAN CPU</text>
+                  <text id="embLatReadout" x="400" y="58" fill="#141413" font-family="Newsreader, Georgia, serif" font-size="30" font-weight="500">—</text>
+                  <text id="embSubReadout" x="20" y="86" fill="#5e5d59" font-family="JetBrains Mono, monospace" font-size="10.5">Scroll to compare legacy WordPiece vs. multilingual SentencePiece</text>
+                </g>
+              </g>
+
+              <!-- Layer B: Dual Calibration Gates (Beat 4) -->
+              <g id="embCalLayer" style="opacity:0; transition: opacity 420ms ease;">
+                <text x="64" y="42" fill="#3d3d3a" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">PASS 3 LANGUAGE-AWARE MIN_SIMILARITY (E5 COSINE RANGE)</text>
+                <line x1="64" y1="90" x2="616" y2="90" stroke="#d1cfc5" stroke-width="2"/>
+                <line x1="64" y1="146" x2="616" y2="146" stroke="#d1cfc5" stroke-width="2"/>
+                <path data-draw="0.76,0.92" pathLength="100" d="M 326 62 L 326 112" fill="none" stroke="#788c5d" stroke-width="2.5" stroke-dasharray="100" stroke-dashoffset="100"/>
+                <path data-draw="0.78,0.94" pathLength="100" d="M 234 118 L 234 168" fill="none" stroke="#d97757" stroke-width="2.5" stroke-dasharray="100" stroke-dashoffset="100"/>
+                <text x="326" y="54" fill="#354720" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" text-anchor="middle">EN Gate 0.82</text>
+                <text x="234" y="185" fill="#a84324" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" text-anchor="middle">AR Gate 0.785</text>
+                <!-- Valid EN cluster -->
+                <circle cx="522" cy="90" r="6" fill="#788c5d"/><circle cx="531" cy="90" r="6" fill="#788c5d"/><circle cx="470" cy="90" r="6" fill="#788c5d"/><circle cx="551" cy="90" r="6" fill="#788c5d"/>
+                <!-- Junk EN cluster -->
+                <circle cx="116" cy="90" r="5.5" fill="#6a9bcc"/><circle cx="154" cy="90" r="5.5" fill="#6a9bcc"/><circle cx="169" cy="90" r="5.5" fill="#6a9bcc"/>
+                <!-- Valid AR cluster -->
+                <circle cx="277" cy="146" r="6" fill="#d97757"/><circle cx="294" cy="146" r="6" fill="#d97757"/><circle cx="254" cy="146" r="6" fill="#d97757"/><circle cx="326" cy="146" r="6" fill="#d97757"/><circle cx="342" cy="146" r="6" fill="#d97757"/>
+                <!-- Junk AR cluster -->
+                <circle cx="180" cy="146" r="5.5" fill="#c46686"/><circle cx="167" cy="146" r="5.5" fill="#c46686"/><circle cx="213" cy="146" r="5.5" fill="#c46686"/>
+
+                <text x="64" y="232" fill="#3d3d3a" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">SECTION RESOLVER MARGIN GATE (top1 &minus; top2 &ge; 0.010)</text>
+                <rect x="64" y="250" width="58" height="90" fill="rgba(196,102,134,0.14)"/>
+                <line x1="122" y1="246" x2="122" y2="344" stroke="#c46686" stroke-width="2.4" stroke-dasharray="4,3"/>
+                <line x1="64" y1="295" x2="616" y2="295" stroke="#d1cfc5" stroke-width="1.5"/>
+                <circle cx="118" cy="316" r="5" fill="#c46686"/><circle cx="110" cy="316" r="5" fill="#c46686"/><circle cx="88" cy="316" r="5" fill="#c46686"/><circle cx="114" cy="316" r="5" fill="#c46686"/>
+                <circle cx="282" cy="274" r="6" fill="#d97757"/><circle cx="268" cy="274" r="6" fill="#d97757"/><circle cx="256" cy="274" r="6" fill="#d97757"/><circle cx="136" cy="274" r="6" fill="#d97757"/>
+                <circle cx="566" cy="274" r="6" fill="#788c5d"/><circle cx="498" cy="274" r="6" fill="#788c5d"/><circle cx="364" cy="274" r="6" fill="#788c5d"/>
+                <text x="128" y="362" fill="#8c2d50" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">0.010 Gate · 8/8 generic chat rejected</text>
+                <text x="616" y="362" fill="#354720" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" text-anchor="end">10/10 section queries pass</text>
+              </g>
+            </svg>
+          </div>
+          <div class="scrolly-stage-foot">
+            <div class="scrolly-legend">
+              <span><i style="background:#788c5d;"></i>Top-1 Hit</span>
+              <span><i style="background:#f0ac54;"></i>Top-3 Hit (RAG)</span>
+              <span><i style="background:#c46686;"></i>Miss / Rejected</span>
+            </div>
+            <span>384-dim FAISS FlatIP · 15,405 B parity</span>
+          </div>
+        </div>
+        <div class="scrolly-rail" aria-label="Walkthrough progress">
+          <button class="active" aria-label="Beat 1"></button>
+          <button aria-label="Beat 2"></button>
+          <button aria-label="Beat 3"></button>
+          <button aria-label="Beat 4"></button>
+        </div>
+      </div>
+
+      <div class="scrolly-steps">
+        <div class="scrolly-beat">
+          <article class="scrolly-beat-card active">
+            <span class="scrolly-beat-num">Beat 01 · The Tokenizer Bottleneck</span>
+            <h3>English WordPiece shatters Arabic text</h3>
+            <p><code>bge-small-en-v1.5</code> only holds <strong>30,522</strong> English WordPiece tokens — breaking Arabic queries into <strong>46 letter fragments</strong> with <code>[UNK]</code>. Switching to XLM-R SentencePiece (<strong>250,002</strong> vocab) halves length to <strong>22 tokens</strong> and hits <strong>0 [UNK]</strong>.</p>
+            <div class="scrolly-beat-stat"><span>Vocab: <em>30.5k → 250k</em></span><span>AR tokens: <em>46 → 22</em></span></div>
+          </article>
+        </div>
+        <div class="scrolly-beat">
+          <article class="scrolly-beat-card">
+            <span class="scrolly-beat-num">Beat 02 · Legacy Collapse</span>
+            <h3>BGE collapses Arabic onto one wrong section</h3>
+            <p>Without multilingual embeddings, all 7 Arabic queries collide onto <code>6.1 Results</code>: only <strong>1/7 (14.3%) Top-1</strong> and <strong>2/7 (28.6%) Top-3</strong>. Five queries miss completely inside PaperLens's <code>top_k=3</code> pipeline.</p>
+            <div class="scrolly-beat-stat"><span>AR Top-3: <em class="fig">28.6% (2/7)</em></span><span>Mean CPU: <em>20.31 ms</em></span></div>
+          </article>
+        </div>
+        <div class="scrolly-beat">
+          <article class="scrolly-beat-card">
+            <span class="scrolly-beat-num">Beat 03 · Multilingual Lift</span>
+            <h3>E5-small hits 100% Top-3 and runs 20% faster</h3>
+            <p>With mandatory <code>query: </code> / <code>passage: </code> prefixes, <code>intfloat/multilingual-e5-small</code> lifts AR → EN Top-3 recall to <strong>7/7 (100.0%)</strong> while keeping EN → EN at <strong>7/7 (100.0%)</strong> — and cuts query latency to <strong>16.16 ms</strong> (0.80×).</p>
+            <div class="scrolly-beat-stat"><span>AR Top-3: <em>100.0% (7/7)</em></span><span>CPU: <em>16.16 ms (0.80×)</em></span></div>
+          </article>
+        </div>
+        <div class="scrolly-beat">
+          <article class="scrolly-beat-card">
+            <span class="scrolly-beat-num">Beat 04 · Dual Guard Calibration</span>
+            <h3>Score shifts solved with language-aware gates</h3>
+            <p>E5 compresses cosines into <code>0.74–0.92</code> and shifts AR ~0.08 below EN. Adopting <strong>0.82 EN / 0.785 AR</strong> for Pass 3 and <strong>top1 ≥ 0.83 AND margin ≥ 0.010</strong> for section routing rejects <strong>8/8</strong> generic messages cleanly.</p>
+            <div class="scrolly-beat-stat"><span>Generic rejected: <em>8/8</em></span><span>Section queries: <em>10/10</em></span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+  <div class="container after-scrolly" id="deep-dive">
+    <div class="deep-dive-opener"><h2>Deep-Dive Tokenizer Audit, Calibration &amp; Logs</h2><span>Interactive Archive · Hover or Toggle Below</span></div>
+    
+    <header class="hero-stage" data-paper-grid>
+      <div class="hero-inner">
+        <div>
+          <span class="eyebrow" data-paper-mask>Phase 4 · Bilingual Retrieval Upgrade Benchmark</span>
+          <h1 class="editorial-h1" data-paper-mask>English-Only vs. Multilingual Embedder Comparison</h1>
+          <p class="subtitle" data-paper-mask>
+            CPU benchmark of <code>intfloat/multilingual-e5-small</code> replacing <code>BAAI/bge-small-en-v1.5</code> for Arabic &amp; English queries over English research papers, including tokenizer audit and empirical threshold calibration.
+          </p>
+        </div>
+        <div class="env-pills" data-paper-mask>
+          <span class="pill">Device: CPU (0 GB VRAM)</span>
+          <span class="pill">Dim: 384 (FAISS FlatIP)</span>
+          <span class="pill">Paper: Attention (10 Chunks)</span>
+          <span class="pill">Queries: 7 EN + 7 AR</span>
+        </div>
+      </div>
+      <div class="ink-rule-slot" data-ink-rule data-ink-color="#D97757" data-ink-seed="303"></div>
+    </header>
+
+    <section class="verdict">
+      <div>
+        <h2>Selected Multilingual Embedder: intfloat/multilingual-e5-small</h2>
+        <p>
+          Replacing <code>BAAI/bge-small-en-v1.5</code> with <code>intfloat/multilingual-e5-small</code> (with mandatory <code>query: </code> / <code>passage: </code> prefixes) eliminates Arabic <code>[UNK]</code> tokens (<strong>1 → 0</strong>), raises <strong>AR → EN Top-3 retrieval</strong> from <strong>28.6%</strong> to <span class="hl-olive">100.0%</span> (matching PaperLens's <code>top_k=3</code> RAG pipeline), and runs <strong>20% faster on single queries</strong> (<code>16.16 ms</code> vs. <code>20.31 ms</code>) with the exact same <strong>384-dim FAISS index size</strong> (<code>15,405 B</code>) and <strong>0 GB GPU VRAM</strong>.
+        </p>
+      </div>
+      <div class="verdict-kpi">
+        <div class="big">100.0%</div>
+        <div class="lbl">AR → EN Top-3 Recall<br/>0.80× Query Latency (CPU)</div>
+      </div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Arabic [UNK] Tokens</span><span class="delta-pill delta-good">-100% UNK</span></div>
+        <div class="kpi-values"><span class="kpi-before">1 / query</span><span class="kpi-arrow">→</span><span class="kpi-after" style="color:#354720;">0 / query</span></div>
+        <div class="kpi-note">250,002 XLM-R SentencePiece vocab vs. 30,522 English WordPiece.</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">AR → EN Top-1 / Top-3</span><span class="delta-pill delta-good">+42.8% / +71.4%</span></div>
+        <div class="kpi-values"><span class="kpi-before">14.3%</span><span class="kpi-arrow">→</span><span class="kpi-after" style="color:#354720;">57.1%</span></div>
+        <div class="kpi-note">Top-3 recall jumped 2/7 (28.6%) → 7/7 (100.0%) for top_k=3 RAG.</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Single-Query Latency</span><span class="delta-pill delta-good">0.80× Faster</span></div>
+        <div class="kpi-values"><span class="kpi-before">20.31 ms</span><span class="kpi-arrow">→</span><span class="kpi-after" style="color:#354720;">16.16 ms</span></div>
+        <div class="kpi-note">Median: 19.87 ms → 15.84 ms (20 alternating EN/AR CPU runs).</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">FAISS Size &amp; VRAM</span><span class="delta-pill delta-good">Exact Parity</span></div>
+        <div class="kpi-values"><span class="kpi-before">15,405 B</span><span class="kpi-arrow">→</span><span class="kpi-after">15,405 B</span></div>
+        <div class="kpi-note">Identical 384-dim FlatIP index · 0 GB VRAM (+287.1 MB CPU RAM).</div>
+      </div>
+    </section>
+
+    <div class="section-title"><span class="num">01</span> Arabic Tokenizer &amp; Vocabulary Audit</div>
+    <section class="two-col">
+      <div class="panel" style="border-top:3px solid var(--color-fig);">
+        <span class="badge" style="background:rgba(196,102,134,0.15); color:#7d2543; border:1px solid var(--color-fig);">LEGACY · ENGLISH-ONLY WORDPIECE</span>
+        <h3>BAAI/bge-small-en-v1.5</h3>
+        <div class="model-id">vocab_size=30,522 · unk_token='[UNK]' (id=100)</div>
+        <div class="arabic-sample" lang="ar">لماذا نقسم ناتج الضرب النقطي على الجذر التربيعي لـ d_k؟</div>
+        <div class="desc"><strong>46 tokens</strong> · <code>unk_count=1</code> (Arabic <code>؟</code> becomes <code>[UNK]</code>; words shatter into single letters):</div>
+        <div class="tok-strip" lang="ar">
+          <span class="tok-chip bad">ل</span><span class="tok-chip bad">##م</span><span class="tok-chip bad">##ا</span><span class="tok-chip bad">##ذ</span><span class="tok-chip bad">##ا</span><span class="tok-chip bad">ن</span><span class="tok-chip bad">##ق</span><span class="tok-chip bad">##س</span><span class="tok-chip bad">##م</span><span class="tok-chip bad">ن</span><span class="tok-chip bad">##ا</span><span class="tok-chip bad">##ت</span><span class="tok-chip unk">[UNK]</span>
+        </div>
+        <div class="arabic-sample" lang="ar" style="margin-top:12px;">كيف يعمل الانتباه متعدد الرؤوس في المحول؟</div>
+        <div class="desc"><strong>34 tokens</strong> · <code>unk_count=1</code> (sample prefix of 12 tokens shown):</div>
+        <div class="tok-strip" lang="ar">
+          <span class="tok-chip bad">ك</span><span class="tok-chip bad">##ي</span><span class="tok-chip bad">##ف</span><span class="tok-chip bad">ي</span><span class="tok-chip bad">##ع</span><span class="tok-chip bad">##م</span><span class="tok-chip bad">##ل</span><span class="tok-chip bad">ا</span><span class="tok-chip bad">##ل</span><span class="tok-chip bad">##ان</span><span class="tok-chip bad">##ت</span><span class="tok-chip bad">##ب</span><span class="tok-chip unk">[UNK]</span>
+        </div>
+      </div>
+
+      <div class="panel" style="border-top:3px solid var(--color-olive);">
+        <span class="badge" style="background:rgba(120,140,93,0.16); color:#354720; border:1px solid var(--color-olive);">SELECTED · MULTILINGUAL SENTENCEPIECE</span>
+        <h3>intfloat/multilingual-e5-small</h3>
+        <div class="model-id">vocab_size=250,002 · unk_token='&lt;unk&gt;' (id=3)</div>
+        <div class="arabic-sample" lang="ar">لماذا نقسم ناتج الضرب النقطي على الجذر التربيعي لـ d_k؟</div>
+        <div class="desc"><strong>22 tokens</strong> (2.1× more compact) · <code>unk_count=0</code> (clean morphological subwords):</div>
+        <div class="tok-strip" lang="ar">
+          <span class="tok-chip good">▁لماذا</span><span class="tok-chip good">▁ن</span><span class="tok-chip good">قسم</span><span class="tok-chip good">▁</span><span class="tok-chip good">نات</span><span class="tok-chip good">ج</span><span class="tok-chip good">▁ال</span><span class="tok-chip good">ضرب</span><span class="tok-chip good">▁النق</span><span class="tok-chip good">طي</span><span class="tok-chip good">▁على</span><span class="tok-chip good">▁الج</span>
+        </div>
+        <div class="arabic-sample" lang="ar" style="margin-top:12px;">كيف يعمل الانتباه متعدد الرؤوس في المحول؟</div>
+        <div class="desc"><strong>13 tokens</strong> (2.6× more compact) · <code>unk_count=0</code> (sample prefix of 12 tokens shown):</div>
+        <div class="tok-strip" lang="ar">
+          <span class="tok-chip good">▁كيف</span><span class="tok-chip good">▁يعمل</span><span class="tok-chip good">▁الان</span><span class="tok-chip good">ت</span><span class="tok-chip good">باه</span><span class="tok-chip good">▁متعدد</span><span class="tok-chip good">▁ال</span><span class="tok-chip good">رؤ</span><span class="tok-chip good">وس</span><span class="tok-chip good">▁في</span><span class="tok-chip good">▁الم</span><span class="tok-chip good">حول</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-title"><span class="num">02</span> CPU Efficiency &amp; Resource Parity</div>
+    <section class="two-col">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Head-to-Head Runtime Efficiency</h3>
+            <p class="desc">Measured on identical CPU hardware after warmup (lower is better).</p>
+          </div>
+          <div class="btn-group" id="effToggle">
+            <button class="seg-btn active" data-group="latency">Latency (ms)</button>
+            <button class="seg-btn" data-group="memory">Memory &amp; Load</button>
+          </div>
+        </div>
+        <div class="compare-list" id="effBarsContainer"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Why Is E5-Small Faster Than BGE-Small on CPU?</h3>
+        <p class="desc" style="margin-bottom:10px;">
+          Despite storing ~3.5× more total parameters on disk (471 MB vs. 133 MB), almost all of that extra size lives in the <strong>250k-token embedding lookup table</strong>—a single <code>O(1)</code> row read per token. Because the active Transformer encoder backbone is compact and Arabic queries produce <strong>2.1–2.6× fewer tokens</strong>, CPU forward passes execute in <code>16.16 ms</code> mean latency (<code>0.80×</code> of BGE) and <code>59.70 ms/chunk</code> during indexing (<code>0.76×</code> of BGE).
+        </p>
+        <div class="telemetry-grid">
+          <div class="tele-box"><div class="tele-lbl">Warm Offline Load</div><div class="tele-val">1.77 s <small style="font-size:11px; color:var(--theme-foreground-muted);">vs 0.24 s</small></div></div>
+          <div class="tele-box"><div class="tele-lbl">Cold HF Download</div><div class="tele-val">108.56 s <small style="font-size:11px; color:var(--theme-foreground-muted);">vs 33.84 s</small></div></div>
+          <div class="tele-box"><div class="tele-lbl">RSS Memory Delta</div><div class="tele-val">426.7 MB <small style="font-size:11px; color:var(--theme-foreground-muted);">vs 139.6 MB</small></div></div>
+          <div class="tele-box"><div class="tele-lbl">GPU VRAM Used</div><div class="tele-val" style="color:#354720;">0.00 GB</div></div>
+        </div>
+        <div class="editorial-note warn">
+          <strong>Transparency Note on Future Quality Headroom:</strong> <code>multilingual-e5-small</code> prioritizes CPU efficiency and 384-dim index parity (achieving <strong>57.1% AR→EN Top-1</strong> and <strong>100.0% Top-3</strong>). If higher Top-1 precision is needed later and ~2× CPU latency / 768-dim indexes are acceptable, <code>intfloat/multilingual-e5-base</code> (~1.1 GB) is the natural drop-in upgrade.
+        </div>
+      </div>
+    </section>
+
+    <div class="section-title"><span class="num">03</span> Bilingual Retrieval Accuracy (AR → EN vs. EN → EN)</div>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Per-Query Top-1 / Top-3 Retrieval Comparison</h3>
+          <p class="desc">Indexed 10 realistic chunks from <em>Attention Is All You Need</em> (<code>passage: </code> prefix for E5; raw text for BGE). PaperLens RAG retrieves <code>top_k=3</code> chunks.</p>
+        </div>
+        <div class="btn-group" id="retToggle">
+          <button class="seg-btn active" data-lang="ar">AR → EN Cross-Lingual</button>
+          <button class="seg-btn" data-lang="en">EN → EN Monolingual</button>
+        </div>
+      </div>
+      <div id="retSummaryLine" class="editorial-note" style="margin-top:0; margin-bottom:14px;"></div>
+      <div class="compare-list" id="retQueryList"></div>
+    </section>
+
+    <div class="section-title"><span class="num">04</span> Empirical E5 Threshold Calibration (Procedural Ink Strip Plots)</div>
+    <section class="two-col">
+      <div class="panel">
+        <h3>Pass 3 Relevance Guard (Language-Aware <code>MIN_SIMILARITY</code>)</h3>
+        <p class="desc" style="margin-bottom:12px;">
+          E5's low-temperature InfoNCE loss compresses scores upward and shifts cross-lingual AR→EN notes ~0.08 below EN→EN notes. Separate thresholds preserve strong margins for both languages.
+        </p>
+        <div class="blueprint-box" id="pass3StripHost"></div>
+        <div class="telemetry-grid">
+          <div class="tele-box"><div class="tele-lbl">English Threshold</div><div class="tele-val" style="color:#354720;">0.82 <small style="font-size:11px; color:var(--theme-foreground-muted);">gap +0.1138</small></div></div>
+          <div class="tele-box"><div class="tele-lbl">Arabic Threshold</div><div class="tele-val" style="color:#C6613F;">0.785 <small style="font-size:11px; color:var(--theme-foreground-muted);">gap +0.0156</small></div></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Section Resolver Dual Gate (<code>top1 − top2</code> Margin)</h3>
+        <p class="desc" style="margin-bottom:12px;">
+          On short strings, raw cosine scores overlap (<code>'hello'=0.8500</code> vs. Arabic query <code>0.8401</code>). Gating on <code>top1 ≥ 0.83</code> <strong>and</strong> <code>margin ≥ 0.010</code> rejects <strong>8/8</strong> generic messages while passing <strong>10/10</strong> section queries.
+        </p>
+        <div class="blueprint-box" id="secMarginHost"></div>
+        <div class="telemetry-grid">
+          <div class="tele-box"><div class="tele-lbl">Positive Section Queries</div><div class="tele-val" style="color:#354720;">10/10 Gate · 9/10 Exact</div></div>
+          <div class="tele-box"><div class="tele-lbl">Generic Chat Rejected</div><div class="tele-val" style="color:#354720;">8/8 (max 0.0097)</div></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-title"><span class="num">05</span> Legacy 384-Dim Index Migration, Logs &amp; Summary Table</div>
+    <section class="flow-grid" style="margin-bottom:18px;">
+      <div class="flow-step">
+        <div class="step-k">Step 1 · Detect</div>
+        <h4>Sidecar <code>_meta.json</code> Check</h4>
+        <p>Both BGE and E5 output <strong>384-dim</strong> vectors, so FAISS cannot detect a stale Drive index by dimension alone. <code>load()</code> validates <code>embedder</code>, <code>query_prefix</code>, and <code>passage_prefix</code>.</p>
+      </div>
+      <div class="flow-step">
+        <div class="step-k">Step 2 · Rebuild</div>
+        <h4>Zero-Reupload Migration</h4>
+        <p>If <code>_meta.json</code> is missing or mismatched, <code>PaperVectorStore.load()</code> automatically re-encodes raw <code>_chunks.json</code> texts with the <code>"passage: "</code> prefix.</p>
+      </div>
+      <div class="flow-step">
+        <div class="step-k">Step 3 · Keep Clean</div>
+        <h4>Unprefixed Verbatim Text</h4>
+        <p><code>_chunks.json</code> never stores <code>"passage: "</code>, keeping prompt contexts and verbatim quote verification 100% untouched.</p>
+      </div>
+      <div class="flow-step">
+        <div class="step-k">Step 4 · Fast Reload</div>
+        <h4>Persisted to Drive</h4>
+        <p>Saves refreshed <code>{paper_id}.faiss</code> + <code>{paper_id}_meta.json</code> so subsequent server boots reload directly without re-embedding.</p>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom:20px;">
+      <div class="log-controls">
+        <div class="btn-group" id="logTabToggle">
+          <button class="seg-btn active" data-tab="diff">Comparison Diff</button>
+          <button class="seg-btn" data-tab="bge">bge-small-en-v1.5 Log</button>
+          <button class="seg-btn" data-tab="e5">multilingual-e5-small Log</button>
+          <button class="seg-btn" data-tab="cal">Calibration Audit</button>
+        </div>
+        <input type="text" id="logSearchInput" class="log-search" placeholder="Filter log lines (e.g. AR, UNK, margin, 16.16)..." />
+      </div>
+      <div class="terminal" id="logTerminal" aria-live="polite"></div>
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Embedder Model</th>
+            <th>Vocab Size</th>
+            <th>AR [UNK]</th>
+            <th>EN→EN Top-1 / Top-3</th>
+            <th>AR→EN Top-1 / Top-3</th>
+            <th>Batch (ms/chunk)</th>
+            <th>Query Mean / Med</th>
+            <th>Warm Load</th>
+            <th>RSS Delta</th>
+            <th>FAISS Size</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono">BAAI/bge-small-en-v1.5</td>
+            <td>30,522</td>
+            <td class="chip-fail">1 / query</td>
+            <td class="chip-pass">100.0% / 100.0%</td>
+            <td class="chip-fail">14.3% / 28.6%</td>
+            <td>78.78 ms</td>
+            <td>20.31 / 19.87 ms</td>
+            <td class="chip-pass">0.24 s</td>
+            <td class="chip-pass">139.6 MB</td>
+            <td>15,405 B</td>
+          </tr>
+          <tr class="winner-row">
+            <td class="mono">intfloat/multilingual-e5-small</td>
+            <td class="chip-pass">250,002</td>
+            <td class="chip-pass">0 / query</td>
+            <td class="chip-mid">85.7% / 100.0%</td>
+            <td class="chip-pass">57.1% / 100.0%</td>
+            <td class="chip-pass">59.70 ms</td>
+            <td class="chip-pass">16.16 / 15.84 ms</td>
+            <td>1.77 s</td>
+            <td>426.7 MB</td>
+            <td class="chip-pass">15,405 B</td>
+          </tr>
+          <tr>
+            <td class="mono">Delta (E5-small vs. BGE-small)</td>
+            <td>+219,480</td>
+            <td class="chip-pass">-1 (-100%)</td>
+            <td>-14.3% / 0.0%</td>
+            <td class="chip-pass">+42.8% / +71.4%</td>
+            <td class="chip-pass">0.76× (-24%)</td>
+            <td class="chip-pass">0.80× (-20%)</td>
+            <td class="chip-mid">+1.53 s</td>
+            <td class="chip-mid">+287.1 MB</td>
+            <td class="chip-pass">0 B (384-d)</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      <div>Paper<strong>Lens</strong> Graduation Project · Phase 4 Bilingual Embedder Benchmark</div>
+      <div>Notebooks Updated: <code>serve_paperlens_api.ipynb</code> &amp; <code>PaperLens.ipynb</code></div>
+    </footer>
+    
+  </div>
+
+  <section class="closing-band" aria-label="Report summary and archive navigation">
+    <div class="closing-curves-wrap" aria-hidden="true">
+      <svg viewBox="0 0 1000 220" preserveAspectRatio="none">
+        <path class="closing-curve-path" pathLength="100" d="M 60 0 C 260 40, 320 120, 420 220" fill="none" stroke="#c46686" stroke-width="2.3" stroke-opacity="0.85" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" style="mix-blend-mode:multiply;"/><path class="closing-curve-path" pathLength="100" d="M 190 0 C 330 60, 370 130, 445 220" fill="none" stroke="#c46686" stroke-width="2.0" stroke-opacity="0.85" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" style="mix-blend-mode:multiply;"/><path class="closing-curve-path" pathLength="100" d="M 340 0 C 400 70, 425 140, 465 220" fill="none" stroke="#788c5d" stroke-width="2.6" stroke-opacity="0.85" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" style="mix-blend-mode:multiply;"/><path class="closing-curve-path" pathLength="100" d="M 500 0 C 500 80, 500 140, 500 220" fill="none" stroke="#6a9bcc" stroke-width="2.4" stroke-opacity="0.85" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" style="mix-blend-mode:multiply;"/><path class="closing-curve-path" pathLength="100" d="M 660 0 C 600 70, 575 140, 535 220" fill="none" stroke="#d97757" stroke-width="2.8" stroke-opacity="0.85" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" style="mix-blend-mode:multiply;"/><path class="closing-curve-path" pathLength="100" d="M 810 0 C 670 60, 630 130, 555 220" fill="none" stroke="#788c5d" stroke-width="2.1" stroke-opacity="0.85" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" style="mix-blend-mode:multiply;"/><path class="closing-curve-path" pathLength="100" d="M 940 0 C 740 40, 680 120, 580 220" fill="none" stroke="#c46686" stroke-width="2.3" stroke-opacity="0.85" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" style="mix-blend-mode:multiply;"/>
+      </svg>
+    </div>
+    <div class="closing-colophon">
+      <span class="eyebrow">Report 03 · Methodology &amp; Reproducibility</span>
+      <h2>Seamless bilingual retrieval with exact 384-dim index parity</h2>
+      <p>Both notebooks (serve_paperlens_api.ipynb and PaperLens.ipynb) now load intfloat/multilingual-e5-small with mandatory query:/passage: prefixes and validate legacy Drive indexes via _meta.json sidecars. For higher Top-1 precision if ~2× CPU latency and 768-dim indexes are acceptable, intfloat/multilingual-e5-base is the documented upgrade path.</p>
+    </div>
+    <div class="anthropic-dark-footer">
+      <div class="anthropic-dark-footer-inner">
+        <div>
+          <span class="footer-brand">Paper<span>Lens</span></span>
+          <span style="margin-left:14px; color:#b0aea5;">Evaluation Archive · Three-Pass Grounded Research Tutor</span>
+        </div>
+        <div><a href="paperlens_model_comparison.html">01 · LLM Selection</a><a href="paperlens_qlora_ablation_report.html">02 · QLoRA Ablation</a><a href="paperlens_embedder_comparison.html" style="color:#d97757;border-bottom-color:#d97757;">03 · Bilingual Embedder</a></div>
+      </div>
+    </div>
+  </section>
+  <script>
+// --- Procedural Woodcut Ink SVG Engine (Anthropic Design System) ---
+function inkPrng(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function generateInkStroke(pts, opts = {}) {
+  const width = opts.width || 4;
+  const seed = opts.seed || 1;
+  const color = opts.color || "#141413";
+  const opacity = opts.opacity ?? 0.92;
+  const wobble = opts.wobble ?? 0.09;
+  const rand = inkPrng(seed);
+  if (pts.length < 2) return "";
+
+  const topPoints = [];
+  const bottomPoints = [];
+  for (let i = 0; i < pts.length; i++) {
+    const t = i / (pts.length - 1);
+    const p = pts[i];
+    const taper = Math.sin(t * Math.PI);
+    const effW = (width * (0.6 + 0.4 * taper)) * (1 + (rand() - 0.5) * wobble);
+    let nx = 0, ny = -1;
+    const dx = i < pts.length - 1 ? pts[i + 1].x - p.x : p.x - pts[i - 1].x;
+    const dy = i < pts.length - 1 ? pts[i + 1].y - p.y : p.y - pts[i - 1].y;
+    const len = Math.hypot(dx, dy) || 1;
+    nx = -dy / len;
+    ny = dx / len;
+    const halfW = effW / 2;
+    topPoints.push({ x: p.x + nx * halfW, y: p.y + ny * halfW });
+    bottomPoints.push({ x: p.x - nx * halfW, y: p.y - ny * halfW });
+  }
+
+  let pathD = `M ${topPoints[0].x.toFixed(2)} ${topPoints[0].y.toFixed(2)}`;
+  for (let i = 1; i < topPoints.length; i++) pathD += ` L ${topPoints[i].x.toFixed(2)} ${topPoints[i].y.toFixed(2)}`;
+  for (let i = bottomPoints.length - 1; i >= 0; i--) pathD += ` L ${bottomPoints[i].x.toFixed(2)} ${bottomPoints[i].y.toFixed(2)}`;
+  pathD += " Z";
+
+  let svgEl = `<path d="${pathD}" fill="${color}" fill-opacity="${opacity}"/>`;
+  if (width >= 3.5 && opts.core !== false) {
+    let coreD = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+    for (let i = 1; i < pts.length; i++) coreD += ` L ${pts[i].x.toFixed(2)} ${pts[i].y.toFixed(2)}`;
+    svgEl += `<path d="${coreD}" fill="none" stroke="${color}" stroke-width="${(width * 0.45).toFixed(2)}" stroke-linecap="round" stroke-opacity="0.30"/>`;
+  }
+  if (width >= 14 && opts.streaks !== false) {
+    const paper = opts.paperColor || "#FAF9F5";
+    [-0.22, 0.05, 0.26].forEach((offsetFrac, idx) => {
+      let streakD = `M ${pts[0].x.toFixed(2)} ${(pts[0].y + offsetFrac * width).toFixed(2)}`;
+      for (let i = 1; i < pts.length; i++) streakD += ` L ${pts[i].x.toFixed(2)} ${(pts[i].y + offsetFrac * width).toFixed(2)}`;
+      svgEl += `<path d="${streakD}" fill="none" stroke="${paper}" stroke-width="${(width * 0.1).toFixed(2)}" stroke-opacity="${0.12 + (idx % 2) * 0.04}"/>`;
+    });
+  }
+  const blendAttr = opts.blend !== false ? 'style="mix-blend-mode: multiply;"' : "";
+  return `<g class="procedural-ink" ${blendAttr}>${svgEl}</g>`;
+}
+
+function hydrateInkRules() {
+  document.querySelectorAll("[data-ink-rule]").forEach((slot, idx) => {
+    const color = slot.getAttribute("data-ink-color") || "#D97757";
+    const seed = parseInt(slot.getAttribute("data-ink-seed") || String(17 + idx * 31), 10);
+    const pts = [];
+    const r = inkPrng(seed + 5);
+    for (let i = 0; i <= 24; i++) {
+      const x = (i / 24) * 1000;
+      const y = 6 + (r() - 0.5) * 1.6;
+      pts.push({ x, y });
+    }
+    slot.innerHTML = `<svg viewBox="0 0 1000 12" preserveAspectRatio="none" style="width:100%;height:12px;display:block;" aria-hidden="true">${generateInkStroke(pts, { width: 2.6, seed, color, opacity: 0.78, wobble: 0.18 })}</svg>`;
+  });
+}
+
+// --- Dynamic Masked 26px Blueprint Paper Grid ---
+function initPaperGrids() {
+  let maskSeq = 0;
+  document.querySelectorAll("[data-paper-grid]").forEach((host) => {
+    maskSeq += 1;
+    const maskId = `paper-grid-mask-${maskSeq}`;
+    const layer = document.createElement("div");
+    layer.className = "paper-grid-layer";
+    layer.setAttribute("aria-hidden", "true");
+    host.insertBefore(layer, host.firstChild);
+
+    const render = () => {
+      const rect = host.getBoundingClientRect();
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+      if (w <= 0 || h <= 0) return;
+
+      const CELL = 26;
+      let d = "";
+      for (let x = CELL; x < w; x += CELL) d += `M ${x} 0 L ${x} ${h} `;
+      for (let y = CELL; y < h; y += CELL) d += `M 0 ${y} L ${w} ${y} `;
+
+      let holes = "";
+      host.querySelectorAll("[data-paper-mask]").forEach((el) => {
+        const b = el.getBoundingClientRect();
+        if (b.width > 0 && b.height > 0) {
+          const lx = (b.left - rect.left - 6).toFixed(1);
+          const ty = (b.top - rect.top - 4).toFixed(1);
+          const rw = (b.width + 12).toFixed(1);
+          const rh = (b.height + 8).toFixed(1);
+          holes += `<rect x="${lx}" y="${ty}" width="${rw}" height="${rh}" fill="#000000" rx="2"/>`;
+        }
+      });
+
+      layer.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><mask id="${maskId}"><rect width="100%" height="100%" fill="#ffffff"/>${holes}</mask></defs><path d="${d}" stroke="#87867F" stroke-width="0.8" stroke-opacity="0.25" mask="url(#${maskId})"/></svg>`;
+    };
+
+    render();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(render);
+      ro.observe(host);
+    } else {
+      window.addEventListener("resize", render, { passive: true });
+    }
+  });
+}
+
+// --- Shared Hover Tooltips ---
+function initTooltips() {
+  const tooltip = document.getElementById("tooltip");
+  if (!tooltip) return;
+  document.querySelectorAll("[data-tip]").forEach((el) => {
+    el.addEventListener("mouseenter", () => {
+      tooltip.textContent = el.getAttribute("data-tip");
+      tooltip.style.opacity = "1";
+    });
+    el.addEventListener("mousemove", (e) => {
+      const pad = 14;
+      let x = e.clientX + pad;
+      let y = e.clientY - 38;
+      if (x + 310 > window.innerWidth) x = e.clientX - 280;
+      if (y < 10) y = e.clientY + pad;
+      tooltip.style.left = x + "px";
+      tooltip.style.top = y + "px";
+    });
+    el.addEventListener("mouseleave", () => {
+      tooltip.style.opacity = "0";
+    });
+  });
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  hydrateInkRules();
+  initPaperGrids();
+  initTooltips();
+});
+
+
+const effGroups = {
+  latency: [
+    { title: "Single-Query CPU Latency — Mean (Lower is Better)", delta: "0.80× (-20%)", cls: "delta-good", bge: 20.31, e5: 16.16, max: 25, unit: " ms" },
+    { title: "Single-Query CPU Latency — Median (Lower is Better)", delta: "0.80× (-20%)", cls: "delta-good", bge: 19.87, e5: 15.84, max: 25, unit: " ms" },
+    { title: "Passage Batch Encoding (10 Chunks, ms/chunk)", delta: "0.76× (-24%)", cls: "delta-good", bge: 78.78, e5: 59.70, max: 90, unit: " ms" }
+  ],
+  memory: [
+    { title: "Process RSS Memory Delta (CPU RAM)", delta: "+287.1 MB", cls: "delta-neutral", bge: 139.6, e5: 426.7, max: 500, unit: " MB" },
+    { title: "Warm Offline Model Load Time", delta: "+1.53 s", cls: "delta-neutral", bge: 0.24, e5: 1.77, max: 2.2, unit: " s" },
+    { title: "Cold Hugging Face Download + Load", delta: "3.21× (1× only)", cls: "delta-neutral", bge: 33.84, e5: 108.56, max: 120, unit: " s" }
+  ]
+};
+
+function renderEff(groupKey) {
+  document.getElementById("effBarsContainer").innerHTML = effGroups[groupKey].map(item => {
+    const bp = Math.min(100, (item.bge / item.max) * 100).toFixed(1);
+    const ep = Math.min(100, (item.e5 / item.max) * 100).toFixed(1);
+    return `
+      <div class="metric-block">
+        <div class="metric-block-head">
+          <span class="metric-block-title">${item.title}</span>
+          <span class="delta-pill ${item.cls}">${item.delta}</span>
+        </div>
+        <div class="bar-row compact">
+          <span class="bar-lbl">bge-small-en</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${bp}%; background:var(--color-sky);"></div></div>
+          <span class="bar-val">${item.bge.toFixed(2)}${item.unit}</span>
+        </div>
+        <div class="bar-row compact">
+          <span class="bar-lbl">multilingual-e5</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${ep}%; background:var(--color-olive);"></div></div>
+          <span class="bar-val" style="color:#354720;">${item.e5.toFixed(2)}${item.unit}</span>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+document.querySelectorAll("#effToggle .seg-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#effToggle .seg-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderEff(btn.dataset.group);
+  });
+});
+renderEff("latency");
+
+const retrievalData = {
+  ar: {
+    summary: "<strong>AR → EN Cross-Lingual Retrieval:</strong> <code>bge-small-en-v1.5</code> collapses onto <code>6.1 Machine Translation Results</code> for all 7 Arabic queries (Top-1: <strong>1/7 = 14.3%</strong>, Top-3: <strong>2/7 = 28.6%</strong>). <code>multilingual-e5-small</code> achieves <strong>4/7 (57.1%) Top-1</strong> and <span class=\"hl-olive\">7/7 (100.0%) Top-3</span>.",
+    rtl: true,
+    rows: [
+      { q: "لماذا نقسم ناتج الضرب النقطي على الجذر التربيعي لـ d_k قبل دالة سوفت ماكس؟", exp: "3.2.1 Scaled Dot-Product Attention", bge: { status: "MISS", score: 0.6053, got: "6.1 Results" }, e5: { status: "TOP3", score: 0.7901, got: "3.5 (rank 3 target: 0.7790)" } },
+      { q: "كيف يعمل الانتباه متعدد الرؤوس باستخدام الإسقاطات الخطية؟", exp: "3.2.2 Multi-Head Attention", bge: { status: "MISS", score: 0.5957, got: "6.1 Results" }, e5: { status: "TOP1", score: 0.8166, got: "3.2.2 Multi-Head Attention" } },
+      { q: "كيف يمثل نموذج المحول ترتيب الكلمات بدون شبكات متكررة؟", exp: "3.5 Positional Encoding", bge: { status: "MISS", score: 0.6063, got: "6.1 Results" }, e5: { status: "TOP1", score: 0.7786, got: "3.5 Positional Encoding" } },
+      { q: "لماذا تمنع النماذج المتكررة التوازي داخل أمثلة التدريب؟", exp: "1 Introduction", bge: { status: "MISS", score: 0.6160, got: "6.1 Results" }, e5: { status: "TOP3", score: 0.8004, got: "Abstract (rank 2 target: 0.7991)" } },
+      { q: "ما هي درجة BLEU التي حققها النموذج الكبير في الترجمة من الإنجليزية إلى الألمانية؟", exp: "6.1 Machine Translation Results", bge: { status: "TOP1", score: 0.6710, got: "6.1 Results" }, e5: { status: "TOP1", score: 0.8633, got: "6.1 Results" } },
+      { q: "ما هو المحسّن وعدد خطوات الإحماء وجدول معدل التعلم المستخدمة في التدريب؟", exp: "5.3 Optimizer", bge: { status: "MISS", score: 0.6054, got: "6.1 Results" }, e5: { status: "TOP3", score: 0.7995, got: "5.4 (rank 2 target: 0.7812)" } },
+      { q: "ما هي نسبة الإسقاط العشوائي وتنعيم التسميات المستخدمة في التنظيم؟", exp: "5.4 Regularization", bge: { status: "TOP3", score: 0.6204, got: "6.1 Results" }, e5: { status: "TOP1", score: 0.7409, got: "5.4 Regularization" } }
+    ]
+  },
+  en: {
+    summary: "<strong>EN → EN Monolingual Retrieval:</strong> <code>bge-small-en-v1.5</code> achieves <strong>7/7 (100.0%) Top-1</strong>; <code>multilingual-e5-small</code> achieves <strong>6/7 (85.7%) Top-1</strong> and <span class=\"hl-olive\">7/7 (100.0%) Top-3</span> (its sole Top-1 miss is <code>3.5 Positional Encoding</code> trailing <code>Abstract</code> by only <code>0.0047</code>).",
+    rtl: false,
+    rows: [
+      { q: "Why do we scale dot products by 1/sqrt(d_k) before softmax?", exp: "3.2.1 Scaled Dot-Product Attention", bge: { status: "TOP1", score: 0.8311, got: "3.2.1" }, e5: { status: "TOP1", score: 0.9072, got: "3.2.1" } },
+      { q: "How does multi-head attention work with linear projections?", exp: "3.2.2 Multi-Head Attention", bge: { status: "TOP1", score: 0.8546, got: "3.2.2" }, e5: { status: "TOP1", score: 0.9148, got: "3.2.2" } },
+      { q: "How does the Transformer represent token order without recurrence?", exp: "3.5 Positional Encoding", bge: { status: "TOP1", score: 0.7513, got: "3.5" }, e5: { status: "TOP3", score: 0.8414, got: "Abstract (rank 2: 0.8367)" } },
+      { q: "Why do recurrent models fail to parallelize within training examples?", exp: "1 Introduction", bge: { status: "TOP1", score: 0.8140, got: "1 Intro" }, e5: { status: "TOP1", score: 0.8811, got: "1 Intro" } },
+      { q: "What BLEU score did the big model achieve on English-to-German translation?", exp: "6.1 Machine Translation Results", bge: { status: "TOP1", score: 0.8623, got: "6.1" }, e5: { status: "TOP1", score: 0.9254, got: "6.1" } },
+      { q: "Which optimizer, warmup steps, and learning rate schedule were used?", exp: "5.3 Optimizer", bge: { status: "TOP1", score: 0.8542, got: "5.3" }, e5: { status: "TOP1", score: 0.8684, got: "5.3" } },
+      { q: "What dropout rate and label smoothing value were used for regularization?", exp: "5.4 Regularization", bge: { status: "TOP1", score: 0.8669, got: "5.4" }, e5: { status: "TOP1", score: 0.9032, got: "5.4" } }
+    ]
+  }
+};
+
+function statusBadge(s) {
+  if (s === "TOP1") return '<span class="delta-pill delta-good">TOP-1</span>';
+  if (s === "TOP3") return '<span class="delta-pill delta-neutral">TOP-3</span>';
+  return '<span class="delta-pill delta-bad">MISS</span>';
+}
+
+function renderRet(lang) {
+  const block = retrievalData[lang];
+  document.getElementById("retSummaryLine").innerHTML = block.summary;
+  document.getElementById("retQueryList").innerHTML = block.rows.map(r => `
+    <div class="metric-block">
+      <div class="metric-block-head" style="align-items:flex-start;">
+        <div style="${block.rtl ? "font-family:var(--font-arabic); direction:rtl; text-align:right; width:100%;" : ""} font-size:13px; font-weight:600; color:var(--theme-foreground-primary);">${r.q}</div>
+        <span style="font-family:var(--font-mono); font-size:10.5px; color:var(--theme-foreground-muted);">Target: ${r.exp}</span>
+      </div>
+      <div style="display:grid; grid-template-columns:115px minmax(0,1fr) auto 60px; gap:10px; align-items:center; margin-top:6px;">
+        <span class="bar-lbl">bge-small-en</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(r.bge.score * 100).toFixed(1)}%; background:var(--color-sky);"></div></div>
+        ${statusBadge(r.bge.status)}
+        <span class="bar-val">${r.bge.score.toFixed(4)}</span>
+      </div>
+      <div style="display:grid; grid-template-columns:115px minmax(0,1fr) auto 60px; gap:10px; align-items:center; margin-top:6px;">
+        <span class="bar-lbl">multilingual-e5</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(r.e5.score * 100).toFixed(1)}%; background:var(--color-olive);"></div></div>
+        ${statusBadge(r.e5.status)}
+        <span class="bar-val" style="color:#354720;">${r.e5.score.toFixed(4)}</span>
+      </div>
+    </div>
+  `).join("");
+}
+
+document.querySelectorAll("#retToggle .seg-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#retToggle .seg-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderRet(btn.dataset.lang);
+  });
+});
+renderRet("ar");
+
+// Pass 3 MIN_SIMILARITY Strip Plot (0.72 -> 0.93)
+function renderPass3Strip() {
+  const host = document.getElementById("pass3StripHost");
+  const W = 560, H = 220, L = 104, R = 528;
+  const xMap = v => L + ((v - 0.72) / 0.21) * (R - L);
+  const rows = [
+    { label: "Valid EN", y: 52, color: "#788C5D", vals: [0.8946, 0.8978, 0.8748, 0.9055, 0.8978] },
+    { label: "Junk EN", y: 92, color: "#6A9BCC", vals: [0.74, 0.7545, 0.7602, 0.7409, 0.761] },
+    { label: "Valid AR", y: 136, color: "#D97757", vals: [0.8012, 0.8077, 0.7925, 0.8201, 0.8259] },
+    { label: "Junk AR", y: 176, color: "#C46686", vals: [0.7643, 0.7645, 0.7592, 0.7648, 0.7769] }
+  ];
+  let grid = "";
+  [0.72, 0.75, 0.78, 0.81, 0.84, 0.87, 0.90, 0.93].forEach(t => {
+    const x = xMap(t).toFixed(1);
+    grid += `<line x1="${x}" y1="30" x2="${x}" y2="192" stroke="#E8E6DC" stroke-width="1"/><text x="${x}" y="207" fill="#5E5D59" font-family="JetBrains Mono, monospace" font-size="9.5" text-anchor="middle">${t.toFixed(2)}</text>`;
+  });
+  const thLines = `
+    <line x1="${xMap(0.82).toFixed(1)}" y1="28" x2="${xMap(0.82).toFixed(1)}" y2="112" stroke="#788C5D" stroke-width="2" stroke-dasharray="4,3"/>
+    <text x="${xMap(0.82).toFixed(1)}" y="20" fill="#354720" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" text-anchor="middle">EN Gate = 0.82</text>
+    <line x1="${xMap(0.785).toFixed(1)}" y1="118" x2="${xMap(0.785).toFixed(1)}" y2="192" stroke="#D97757" stroke-width="2" stroke-dasharray="4,3"/>
+    <text x="${xMap(0.785).toFixed(1)}" y="114" fill="#C6613F" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" text-anchor="middle">AR Gate = 0.785</text>
+  `;
+  const rowSvg = rows.map((r, ri) => {
+    const track = `<line x1="${L}" y1="${r.y}" x2="${R}" y2="${r.y}" stroke="#D1CFC5" stroke-width="1"/><text x="${L - 10}" y="${r.y}" fill="#3D3D3A" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="end" dominant-baseline="middle">${r.label}</text>`;
+    const dots = r.vals.map(v => `<circle class="radar-dot" cx="${xMap(v).toFixed(1)}" cy="${r.y}" r="5.5" fill="${r.color}" fill-opacity="0.86" stroke="#FAF9F5" stroke-width="1.5" style="mix-blend-mode:multiply;" data-tip="${r.label} note: cosine ${v.toFixed(4)}"/>`).join("");
+    return track + dots;
+  }).join("");
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="Pass 3 MIN_SIMILARITY Calibration">${grid}${thLines}${rowSvg}</svg>`;
+}
+
+// Section Margin Strip Plot (0.00 -> 0.095)
+function renderSecMarginStrip() {
+  const host = document.getElementById("secMarginHost");
+  const W = 560, H = 220, L = 104, R = 528;
+  const xMap = v => L + (v / 0.095) * (R - L);
+  const rows = [
+    { label: "POS EN (5)", y: 58, color: "#788C5D", items: [["scaled dot product", 0.0871], ["multi head", 0.0755], ["positional enc", 0.0515], ["results", 0.0246], ["conclusion", 0.0405]] },
+    { label: "POS AR (5)", y: 112, color: "#D97757", items: [["الانتباه متعدد الرؤوس", 0.0353], ["الترميز الموضعي", 0.0332], ["الضرب النقطي المقيس", 0.0312], ["النتائج", 0.0103], ["الخلاصة", 0.0278]] },
+    { label: "NEG Chat (8)", y: 166, color: "#C46686", items: [["hello", 0.0097], ["مرحبا", 0.0081], ["next section", 0.0042], ["القسم التالي", 0.0046], ["hint", 0.0094], ["تلميح", 0.0088], ["thanks", 0.0027], ["شكراً", 0.0087]] }
+  ];
+  let grid = "";
+  [0.00, 0.01, 0.02, 0.04, 0.06, 0.08].forEach(t => {
+    const x = xMap(t).toFixed(1);
+    grid += `<line x1="${x}" y1="30" x2="${x}" y2="192" stroke="#E8E6DC" stroke-width="1"/><text x="${x}" y="207" fill="#5E5D59" font-family="JetBrains Mono, monospace" font-size="9.5" text-anchor="middle">${t.toFixed(2)}</text>`;
+  });
+  const gate = `<rect x="${xMap(0)}" y="30" width="${(xMap(0.010) - xMap(0)).toFixed(1)}" height="162" fill="rgba(196,102,134,0.12)"/><line x1="${xMap(0.010).toFixed(1)}" y1="26" x2="${xMap(0.010).toFixed(1)}" y2="194" stroke="#C46686" stroke-width="2" stroke-dasharray="4,3"/><text x="${xMap(0.010) + 4}" y="21" fill="#822b49" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">Margin Gate = 0.010</text>`;
+  const rowSvg = rows.map(r => {
+    const track = `<line x1="${L}" y1="${r.y}" x2="${R}" y2="${r.y}" stroke="#D1CFC5" stroke-width="1"/><text x="${L - 10}" y="${r.y}" fill="#3D3D3A" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" text-anchor="end" dominant-baseline="middle">${r.label}</text>`;
+    const dots = r.items.map(([lbl, v]) => `<circle class="radar-dot" cx="${xMap(v).toFixed(1)}" cy="${r.y}" r="5.3" fill="${r.color}" fill-opacity="0.86" stroke="#FAF9F5" stroke-width="1.5" style="mix-blend-mode:multiply;" data-tip="${lbl}: (top1 - top2) = ${v.toFixed(4)}"/>`).join("");
+    return track + dots;
+  }).join("");
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="Section Resolver Margin Calibration">${grid}${gate}${rowSvg}</svg>`;
+}
+
+renderPass3Strip();
+renderSecMarginStrip();
+
+const logData = {
+  diff: [
+    { cls: "log-head", text: "[EMBEDDER DIFF] BAAI/bge-small-en-v1.5 -> intfloat/multilingual-e5-small (CPU)" },
+    { cls: "log-dim", text: "===========================================================================" },
+    { cls: "log-ok", text: "  Vocab Size       : 30,522 (WordPiece)  -->  250,002 (XLM-R SentencePiece)" },
+    { cls: "log-ok", text: "  AR [UNK] Tokens  : 1 / query           -->  0 / query (-100%)" },
+    { cls: "log-ok", text: "  AR Token Length  : 46 / 34 tokens      -->  22 / 13 tokens (2.1-2.6x shorter)" },
+    { cls: "log-ok", text: "  AR->EN Top-1     : 1/7 (14.3%)         -->  4/7 (57.1%)  (+42.8%)" },
+    { cls: "log-ok", text: "  AR->EN Top-3     : 2/7 (28.6%)         -->  7/7 (100.0%) (+71.4%)" },
+    { cls: "log-warn", text: "  EN->EN Top-1/3   : 7/7 / 7/7 (100%)    -->  6/7 / 7/7 (85.7% / 100%)" },
+    { cls: "log-ok", text: "  Batch ms/chunk   : 78.78 ms            -->  59.70 ms     (0.76x FASTER)" },
+    { cls: "log-ok", text: "  Query mean/med   : 20.31 / 19.87 ms    -->  16.16 / 15.84 ms (0.80x FASTER)" },
+    { cls: "log-ok", text: "  FAISS Index Size : 15,405 B (384-d)    -->  15,405 B (384-d, 0 B delta)" },
+    { cls: "log-warn", text: "  Warm Load / RSS  : 0.24s / 139.6 MB    -->  1.77s / 426.7 MB (+287.1 MB)" },
+    { cls: "log-dim", text: "===========================================================================" },
+    { cls: "log-ok", text: "[VERDICT] Adopted in serve_paperlens_api.ipynb & PaperLens.ipynb with _meta.json migration." }
+  ],
+  bge: [
+    { cls: "log-head", text: "[MODEL] BAAI/bge-small-en-v1.5 (q_prefix='', p_prefix='')" },
+    { cls: "log-dim", text: "Cold Load: 33.84s | Warm Offline Load: 0.24s | Dim: 384" },
+    { cls: "log-dim", text: "VmRSS: 518.9 -> 658.5 MB (delta: 139.6 MB) | GPU VRAM: 0.00 GB" },
+    { cls: "log-err", text: "vocab_size=30522, unk_token='[UNK]', unk_id=100 | AR Q1 len=46 unk=1 | Q2 len=34 unk=1" },
+    { cls: "log-dim", text: "Passage batch (10 chunks): 787.8 ms total | 78.78 ms/chunk | FAISS: 15,405 B" },
+    { cls: "log-dim", text: "Single-query latency (20 runs): mean=20.31 ms | median=19.87 ms" },
+    { cls: "log-ok", text: "EN -> EN Summary: Top-1 = 7/7 (100.0%), Top-3 = 7/7 (100.0%)" },
+    { cls: "log-err", text: "AR -> EN Summary: Top-1 = 1/7 (14.3%), Top-3 = 2/7 (28.6%) [collapsed onto 6.1 Results]" }
+  ],
+  e5: [
+    { cls: "log-head", text: "[MODEL] intfloat/multilingual-e5-small (q_prefix='query: ', p_prefix='passage: ')" },
+    { cls: "log-dim", text: "Cold Load: 108.56s | Warm Offline Load: 1.77s | Dim: 384" },
+    { cls: "log-dim", text: "VmRSS: 618.7 -> 1045.3 MB (delta: 426.7 MB) | GPU VRAM: 0.00 GB" },
+    { cls: "log-ok", text: "vocab_size=250002, unk_token='<unk>', unk_id=3 | AR Q1 len=22 unk=0 | Q2 len=13 unk=0" },
+    { cls: "log-ok", text: "Passage batch (10 chunks): 597.0 ms total | 59.70 ms/chunk | FAISS: 15,405 B" },
+    { cls: "log-ok", text: "Single-query latency (20 runs): mean=16.16 ms | median=15.84 ms" },
+    { cls: "log-warn", text: "EN -> EN Summary: Top-1 = 6/7 (85.7%), Top-3 = 7/7 (100.0%)" },
+    { cls: "log-ok", text: "AR -> EN Summary: Top-1 = 4/7 (57.1%), Top-3 = 7/7 (100.0%)" }
+  ],
+  cal: [
+    { cls: "log-head", text: "[PASS 3 MIN_SIMILARITY CALIBRATION — intfloat/multilingual-e5-small]" },
+    { cls: "log-ok", text: "  Valid EN notes : [0.8946, 0.8978, 0.8748, 0.9055, 0.8978]  (min = 0.8748)" },
+    { cls: "log-dim", text: "  Junk EN inputs : [0.7400, 0.7545, 0.7602, 0.7409, 0.7610]  (max = 0.7610)" },
+    { cls: "log-ok", text: "  -> EN gap = +0.1138 | midpoint = 0.8179 | ADOPTED MIN_SIMILARITY = 0.82" },
+    { cls: "log-ok", text: "  Valid AR notes : [0.8012, 0.8077, 0.7925, 0.8201, 0.8259]  (min = 0.7925)" },
+    { cls: "log-dim", text: "  Junk AR inputs : [0.7643, 0.7645, 0.7592, 0.7648, 0.7769]  (max = 0.7769)" },
+    { cls: "log-warn", text: "  -> AR gap = +0.0156 | midpoint = 0.7847 | ADOPTED MIN_SIMILARITY_AR = 0.785" },
+    { cls: "log-dim", text: "" },
+    { cls: "log-head", text: "[SECTION MATCH MARGIN CALIBRATION (top1 - top2)]" },
+    { cls: "log-ok", text: "  POS EN margins : [0.0871, 0.0755, 0.0515, 0.0246, 0.0405]  (5/5 exact)" },
+    { cls: "log-ok", text: "  POS AR margins : [0.0353, 0.0332, 0.0312, 0.0103, 0.0278]  (4/5 exact, 5/5 >= 0.010)" },
+    { cls: "log-err", text: "  NEG Chat marg. : [0.0097, 0.0081, 0.0042, 0.0046, 0.0094, 0.0088, 0.0027, 0.0087]" },
+    { cls: "log-ok", text: "  -> ADOPTED DUAL GATE: top1 >= 0.83 AND (top1 - top2) >= 0.010 (8/8 NEG rejected)" }
+  ]
+};
+
+let activeLogTab = "diff";
+const logTerminal = document.getElementById("logTerminal");
+const logSearchInput = document.getElementById("logSearchInput");
+function renderLogs() {
+  const query = logSearchInput.value.trim().toLowerCase();
+  logTerminal.innerHTML = logData[activeLogTab].map(line => {
+    const match = !query || line.text.toLowerCase().includes(query);
+    const esc = line.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return `<div class="log-line ${line.cls}${query && match ? " hl" : ""}${match ? "" : " hidden"}">${esc || "&nbsp;"}</div>`;
+  }).join("");
+}
+document.querySelectorAll("#logTabToggle .seg-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#logTabToggle .seg-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeLogTab = btn.dataset.tab;
+    renderLogs();
+  });
+});
+logSearchInput.addEventListener("input", renderLogs);
+renderLogs();
+    
+
+window.__applyPaperLensScrolly = function (q, beatIdx, seg, reduced) {
+  const gLayer = document.getElementById("embGridLayer");
+  const cLayer = document.getElementById("embCalLayer");
+  const showCal = reduced || beatIdx === 3;
+  if (gLayer && cLayer) {
+    gLayer.style.opacity = showCal ? "0" : "1";
+    cLayer.style.opacity = showCal ? "1" : "0";
+  }
+  // Exact empirical per-query statuses (bge vs e5)
+  const states = {
+    0: { ar: Array(7).fill("#bdbaae"), en: Array(7).fill("#bdbaae"), rec: "—", unk: "1 → 0", lat: "—", sub: "Token length cut 2.1×–2.6× on Arabic queries (46→22, 34→13)" },
+    1: { ar: ["#c46686","#c46686","#c46686","#c46686","#788c5d","#c46686","#f0ac54"], en: Array(7).fill("#788c5d"), rec: "28.6%", unk: "1 / q", lat: "20.31 ms", sub: "bge-small-en-v1.5: 5/7 AR queries miss top_k=3 (collapses to 6.1 Results)" },
+    2: { ar: ["#f0ac54","#788c5d","#788c5d","#f0ac54","#788c5d","#f0ac54","#788c5d"], en: ["#788c5d","#788c5d","#f0ac54","#788c5d","#788c5d","#788c5d","#788c5d"], rec: "100.0%", unk: "0 / q", lat: "16.16 ms", sub: "multilingual-e5-small: 7/7 AR & 7/7 EN found in top_k=3 · 0.80× faster on CPU" },
+    3: { ar: ["#f0ac54","#788c5d","#788c5d","#f0ac54","#788c5d","#f0ac54","#788c5d"], en: ["#788c5d","#788c5d","#f0ac54","#788c5d","#788c5d","#788c5d","#788c5d"], rec: "100.0%", unk: "0 / q", lat: "16.16 ms", sub: "Dual calibrated gates live inside serve_paperlens_api.ipynb" }
+  };
+  const st = states[reduced ? 2 : beatIdx];
+  for (let i = 0; i < 7; i++) {
+    const arEl = document.querySelector(`[data-etile="ar-${i}"]`);
+    const enEl = document.querySelector(`[data-etile="en-${i}"]`);
+    if (arEl) arEl.setAttribute("fill", st.ar[i]);
+    if (enEl) enEl.setAttribute("fill", st.en[i]);
+  }
+  const rEl = document.getElementById("embRecallReadout");
+  const uEl = document.getElementById("embUnkReadout");
+  const lEl = document.getElementById("embLatReadout");
+  const sEl = document.getElementById("embSubReadout");
+  if (rEl) rEl.textContent = st.rec;
+  if (uEl) uEl.textContent = st.unk;
+  if (lEl) lEl.textContent = st.lat;
+  if (sEl) sEl.textContent = st.sub;
+};
+
+
+/* === Anthropic Scrollytelling & Motion Controller (Quantized RAF Loop) === */
+(function () {
+  const prefersReduced =
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 1. Add top-nav progress hairline
+  const navShell = document.querySelector(".top-nav-shell");
+  let navBar = null;
+  if (navShell && !navShell.querySelector(".top-nav-progress")) {
+    navBar = document.createElement("div");
+    navBar.className = "top-nav-progress";
+    navShell.appendChild(navBar);
+  }
+
+
+
+  // 2. Hero parallax drift on scroll
+  const heroSvg = document.querySelector(".hero-fan-canvas svg");
+
+  // 3. Closing converging curve stroke draw
+  const closingPaths = Array.from(document.querySelectorAll(".closing-curve-path"));
+
+  // 4. Scrollytelling Stage Controller
+  const section = document.querySelector(".scrolly-section");
+  const beatCards = section ? Array.from(section.querySelectorAll(".scrolly-beat-card")) : [];
+  const railBtns = section ? Array.from(section.querySelectorAll(".scrolly-rail button")) : [];
+  const beatCounter = section ? section.querySelector("[data-beat-counter]") : null;
+
+  // Sync exact sticky top-nav height into CSS variable
+  function syncNavHeight() {
+    if (navShell && section) {
+      const h = Math.round(navShell.getBoundingClientRect().height);
+      if (h > 0) section.style.setProperty('--nav-h', h + 'px');
+    }
+  }
+  syncNavHeight();
+  window.addEventListener('resize', syncNavHeight, { passive: true });
+
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function seg(p, a, b) { return clamp((p - a) / (b - a), 0, 1); }
+
+  let lastQuantized = -1;
+  let lastBeat = -1;
+  let rafId = 0;
+
+  function applyScrollProgress() {
+    const sy = window.scrollY || 0;
+    const vh = window.innerHeight || 800;
+    const maxDoc = Math.max(1, document.documentElement.scrollHeight - vh);
+
+    if (navBar) {
+      const pageProg = clamp(sy / maxDoc, 0, 1);
+      navBar.style.width = (pageProg * 100).toFixed(2) + "%";
+    }
+
+    if (heroSvg && !prefersReduced) {
+      const drift = clamp(sy / Math.max(1, vh), 0, 1.2);
+      heroSvg.style.transform = "translate3d(0," + (drift * 34).toFixed(1) + "px,0) scale(" + (1 + drift * 0.03).toFixed(4) + ")";
+    }
+
+    if (closingPaths.length) {
+      const cWrap = document.querySelector(".closing-curves-wrap");
+      if (cWrap) {
+        const r = cWrap.getBoundingClientRect();
+        const cp = prefersReduced ? 1 : clamp((vh - r.top) / (vh * 0.85), 0, 1);
+        closingPaths.forEach((p) => {
+          p.style.strokeDashoffset = (100 * (1 - cp)).toFixed(2);
+        });
+      }
+    }
+
+    if (!section) return;
+    const rect = section.getBoundingClientRect();
+    const totalScrollable = Math.max(1, section.offsetHeight - vh);
+    const raw = prefersReduced ? 1 : clamp(-rect.top / totalScrollable, 0, 1);
+    const q = Math.round(raw * 400) / 400; // 400 discrete ticks per anthropic-design skill
+    if (q === lastQuantized) return;
+    lastQuantized = q;
+
+    section.style.setProperty("--scrolly-prog", String(q));
+
+    const beatCount = beatCards.length || 1;
+    const beatIdx = clamp(Math.floor(q * beatCount), 0, beatCount - 1);
+    if (beatIdx !== lastBeat) {
+      lastBeat = beatIdx;
+      beatCards.forEach((c, i) => c.classList.toggle("active", i === beatIdx));
+      railBtns.forEach((b, i) => b.classList.toggle("active", i === beatIdx));
+      if (beatCounter) beatCounter.textContent = "BEAT " + (beatIdx + 1) + " / " + beatCount;
+    }
+
+    // Drive continuous SVG stroke-draw elements tagged data-draw="start,end"
+    section.querySelectorAll("[data-draw]").forEach((el) => {
+      const parts = el.getAttribute("data-draw").split(",");
+      const a = parseFloat(parts[0]);
+      const b = parseFloat(parts[1]);
+      const local = prefersReduced ? 1 : seg(q, a, b);
+      el.style.strokeDashoffset = (100 * (1 - local)).toFixed(2);
+    });
+
+    // Drive opacity fade elements tagged data-show="start,end"
+    section.querySelectorAll("[data-show]").forEach((el) => {
+      const parts = el.getAttribute("data-show").split(",");
+      const a = parseFloat(parts[0]);
+      const b = parseFloat(parts[1]);
+      const local = prefersReduced ? 1 : seg(q, a, b);
+      el.style.opacity = local.toFixed(3);
+    });
+
+    // Delegate to page-specific morph hook (e.g. tile mosaic colors + active curve dimming)
+    if (typeof window.__applyPaperLensScrolly === "function") {
+      window.__applyPaperLensScrolly(q, beatIdx, seg, prefersReduced);
+    }
+  }
+
+  function scheduleScroll() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      applyScrollProgress();
+    });
+  }
+
+  railBtns.forEach((btn, idx) => {
+    btn.addEventListener("click", () => {
+      const beats = section.querySelectorAll(".scrolly-beat");
+      if (beats[idx]) {
+        const y = beats[idx].getBoundingClientRect().top + window.scrollY - 64;
+        window.scrollTo({ top: y, behavior: prefersReduced ? "auto" : "smooth" });
+      }
+    });
+  });
+
+  // 5. Reveal deep-dive sections & animate bar fills on scroll into view
+  const revealTargets = document.querySelectorAll(
+    ".container.after-scrolly section, .container.after-scrolly .section-title, .container.after-scrolly .kpi-card, .container.after-scrolly .model-card, .container.after-scrolly .chart-card, .container.after-scrolly .panel"
+  );
+  if (prefersReduced || typeof IntersectionObserver === "undefined") {
+    revealTargets.forEach((el) => el.classList.add("in-view"));
+  } else {
+    revealTargets.forEach((el) => el.classList.add("pl-reveal"));
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("in-view");
+            io.unobserve(e.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
+    );
+    revealTargets.forEach((el) => io.observe(el));
+  }
+
+  window.addEventListener("scroll", scheduleScroll, { passive: true });
+  window.addEventListener("resize", scheduleScroll, { passive: true });
+  window.addEventListener("DOMContentLoaded", () => {
+    applyScrollProgress();
+    if (typeof window.__applyPaperLensScrolly === "function") {
+      window.__applyPaperLensScrolly(prefersReduced ? 1 : 0, 0, seg, prefersReduced);
+    }
+  });
+  // Run once immediately after script parse as well
+  applyScrollProgress();
+})();
+
+</script>
+</body>
+</html>

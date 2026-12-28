@@ -48,7 +48,7 @@ export function InferenceWaitingSkeleton({
           </span>
           <Loader2
             className="h-3.5 w-3.5 animate-spin"
-            style={{ color: 'var(--forest)' }}
+            style={{ color: 'var(--forest-text)' }}
             aria-hidden="true"
           />
           <span className="font-mono">{statusText}</span>

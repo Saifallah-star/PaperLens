@@ -8,11 +8,75 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-111111.svg)](https://www.python.org/)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Saifallah-star/PaperLens/blob/main/PaperLens.ipynb)
+[![Open API Server in Colab](https://img.shields.io/badge/Colab-Run%20API%20Server-F9AB00?logo=googlecolab&logoColor=white)](https://colab.research.google.com/github/Saifallah-star/PaperLens/blob/main/serve_paperlens_api.ipynb)
+[![Open Research Notebook in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Saifallah-star/PaperLens/blob/main/PaperLens.ipynb)
 
 </div>
 
-**PaperLens** operationalizes Keshav & Ganjali's *Three-Pass AI* reading methodology into an active study web application—guiding students through structured triage, Socratic comprehension checks, and verifiable, anti-echo-chamber research notes.
+**PaperLens** operationalizes Keshav & Ganjali's *Three-Pass AI* reading methodology into an active **bilingual (English & Arabic)** study web application—guiding students through structured triage, Socratic comprehension checks, and verifiable, anti-echo-chamber research notes.
+
+---
+
+## Quick Start: How to Launch & Use PaperLens
+
+You can explore PaperLens in seconds using **Demo Mode**, or connect it to your own free **Google Colab T4 GPU** to analyze any PDF in English or Arabic.
+
+### Option A — Try It Instantly (No GPU Needed)
+1. Open the hosted web app at **[saifallah-star.github.io/PaperLens](https://saifallah-star.github.io/PaperLens/)** (or run the frontend locally — see below).
+2. Click **Try Demo Mode** on the welcome screen to explore the full Three-Pass workflow offline with a seeded paper.
+
+### Option B — Run the Live AI Backend on Google Colab
+1. **Open the API notebook in Colab:** Click the **Colab: Run API Server** badge above (or open [`serve_paperlens_api.ipynb`](serve_paperlens_api.ipynb) in Google Colab).
+2. **Select a GPU runtime:** Go to **`Runtime → Change runtime type → T4 GPU`**, then click **Save**.
+3. **Prepare a free ngrok token:** Grab your authtoken from your [ngrok dashboard](https://dashboard.ngrok.com/) (free account). You only need to paste it once—after mounting Google Drive, the notebook stores it safely in `/content/drive/MyDrive/PaperLens/.env`.
+4. **Run the notebook cells:** Click **`Runtime → Run all`** (or run each cell top to bottom through *Start FastAPI Server & Open Public ngrok HTTPS Tunnel*).
+   - Wait for the model, QLoRA adapter, and `intfloat/multilingual-e5-small` embedder to finish loading. *(The last cell runs a quick end-to-end smoke test against the live endpoints.)*
+   - Note: First run downloads weights to cache; subsequent runs start much faster. Existing Drive vector indexes built with the older English-only embedder automatically rebuild once via `_meta.json` validation.
+5. **Copy the public HTTPS URL:** Once the tunnel cell prints your `PUBLIC_URL` (for example, `https://xxxx.ngrok-free.dev`), copy it.
+6. **Connect the frontend:**
+   - Open the PaperLens web app and click **Connect Backend** (or **`Study Preferences → Backend connection & Demo Mode`**).
+   - Paste your ngrok URL, click **Save URL**, and click **Test Connection**.
+   - When the status badge turns **Connected**, drop in any research paper PDF and ask questions in **English or Arabic**—PaperLens automatically responds in the language you write in.
+
+### Running the Frontend Locally
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open the local URL printed by Vite (typically `http://localhost:5173`), then either click **Try Demo Mode** or paste your Colab ngrok URL in **Backend Settings**.
+
+Common frontend checks:
+```bash
+cd frontend
+npm run typecheck   # TypeScript verification
+npm test            # Vitest suites
+npm run build       # Production bundle
+```
+
+---
+
+## Bilingual Arabic & English Support
+
+PaperLens supports **Arabic and English input/output** over English research papers:
+
+- **Multilingual Embedder (`intfloat/multilingual-e5-small`):** Replaces the English-only `BAAI/bge-small-en-v1.5` embedder across [`serve_paperlens_api.ipynb`](serve_paperlens_api.ipynb) and [`PaperLens.ipynb`](PaperLens.ipynb) using `query:` / `passage:` prefixes, keeping exact **384-dim FAISS parity** (`15,405 B` index, `0 GB` GPU VRAM) while cutting Arabic `[UNK]` tokens from `1/query` to `0`, lifting **AR → EN Top-3 recall** from `28.6%` to **`100.0%`**, and running **20% faster on CPU** (`16.16 ms` vs. `20.31 ms`).
+- **Automatic Legacy Index Migration:** `PaperVectorStore.load()` checks a `_meta.json` sidecar (`embedder`, `query_prefix`, `passage_prefix`) and re-encodes unprefixed `_chunks.json` text automatically when a legacy BGE 384-dim index is detected.
+- **Language-Aware Thresholds & Routing:** Calibrated Pass 3 relevance gates (`0.82` EN / `0.785` AR), dual-gated section resolver (`top1 >= 0.83` and `margin >= 0.010`), Arabic-Indic digit normalization, Arabic intent regexes, Arabic section aliases, and localized SSE status messages.
+- **Dynamic LoRA Toggling:** Automatically disables the English-only LoRA adapter during Arabic Stage 2 JSON generation while preserving QLoRA grounding for English inference.
+- **Accessible Dark & Light Modes:** Calm Slate + Forest Sage dark mode and warm parchment light mode with WCAG AA (`>= 4.5:1`) contrast across message cards, badges, modals, and KaTeX math.
+
+---
+
+## Repository Guide
+
+| Path | Purpose |
+| :--- | :--- |
+| [`serve_paperlens_api.ipynb`](serve_paperlens_api.ipynb) | **Start here for live AI:** Colab FastAPI + ngrok server with bilingual routing and SSE streaming |
+| [`PaperLens.ipynb`](PaperLens.ipynb) | Research, parsing, RAG indexing, and benchmark notebook |
+| [`train_qlora_unsloth.ipynb`](train_qlora_unsloth.ipynb) | QLoRA fine-tuning pipeline (Unsloth, 4-bit NF4) |
+| [`frontend/`](frontend/) | React + TypeScript + Vite web application (deployed via GitHub Pages) |
+| [`docs/`](docs/) | Evaluation benchmark reports and issue resolution logs |
 
 ---
 

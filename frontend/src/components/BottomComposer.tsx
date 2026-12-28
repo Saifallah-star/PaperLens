@@ -105,7 +105,7 @@ export function BottomComposer() {
                   style={{
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--rust)',
-                    color: 'var(--rust)',
+                    color: 'var(--rust-text)',
                   }}
                 >
                   Open Backend Settings
@@ -144,7 +144,7 @@ export function BottomComposer() {
                   className="pl-press inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold disabled:opacity-50"
                   style={{
                     backgroundColor: chatMode === 'guided' ? 'var(--forest-tint)' : 'transparent',
-                    color: chatMode === 'guided' ? 'var(--forest)' : 'var(--muted)',
+                    color: chatMode === 'guided' ? 'var(--forest-text)' : 'var(--muted)',
                   }}
                 >
                   <Compass className="h-3.5 w-3.5" aria-hidden="true" />
@@ -158,7 +158,7 @@ export function BottomComposer() {
                   className="pl-press inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold disabled:opacity-50"
                   style={{
                     backgroundColor: chatMode === 'open' ? 'var(--forest-tint)' : 'transparent',
-                    color: chatMode === 'open' ? 'var(--forest)' : 'var(--muted)',
+                    color: chatMode === 'open' ? 'var(--forest-text)' : 'var(--muted)',
                   }}
                 >
                   <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -226,7 +226,7 @@ export function BottomComposer() {
                   style={{
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--rust)',
-                    color: 'var(--rust)',
+                    color: 'var(--rust-text)',
                   }}
                 >
                   <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />

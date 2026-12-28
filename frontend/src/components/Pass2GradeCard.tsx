@@ -55,13 +55,13 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
           <div
             className="flex shrink-0 items-center rounded-[7px] border px-2.5 py-1"
             style={{
-              backgroundColor: '#fceeeb',
-              borderColor: '#ecc9c2',
+              backgroundColor: 'var(--rust-tint)',
+              borderColor: 'var(--rust-border)',
             }}
           >
             <span
               className="font-mono text-[11px] font-bold leading-[16px]"
-              style={{ color: '#a63d32' }}
+              style={{ color: 'var(--rust-text)' }}
             >
               {score} / 100 · Incorrect
             </span>
@@ -71,8 +71,8 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
         <div
           className="flex w-full flex-col gap-2 rounded-r-[10px] border-l-2 px-4 py-3"
           style={{
-            backgroundColor: preferences.highlightExcerpts ? '#f5f0e6' : 'var(--bg)',
-            borderLeftColor: '#d6cfc2',
+            backgroundColor: preferences.highlightExcerpts ? 'var(--parchment)' : 'var(--bg)',
+            borderLeftColor: 'var(--rust)',
           }}
         >
           <div className="text-[13px] leading-[21px]" style={{ color: 'var(--text)' }}>
@@ -83,7 +83,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
         {output.missing_points.length > 0 && (
           <div
             className="flex w-full flex-col gap-1.5 border-t pt-3"
-            style={{ borderColor: '#ece8df' }}
+            style={{ borderColor: 'var(--border)' }}
           >
             <span
               className="text-[11px] font-semibold leading-[16px]"
@@ -116,7 +116,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
             onClick={() => onTogglePin(message.id)}
             title="Contains a flagged distortion — save only for review"
             className="inline-flex items-center gap-1 text-[11px] font-medium leading-[16px] hover:underline"
-            style={{ color: 'var(--forest)' }}
+            style={{ color: 'var(--forest-text)' }}
           >
             {isPinned ? (
               <>
@@ -158,7 +158,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
                     : score >= 60
                       ? 'var(--amber-tint)'
                       : 'var(--rust-tint)',
-                color: verdict.colorVar,
+                color: verdict.textColorVar,
               }}
             >
               {badgeLabel}
@@ -171,7 +171,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
 
         <div
           className="h-1.5 w-full overflow-hidden rounded-full"
-          style={{ backgroundColor: '#ECE8DF' }}
+          style={{ backgroundColor: 'var(--track-bg)' }}
         >
           <div
             className="pl-progress-fill h-full rounded-full"
@@ -220,7 +220,7 @@ export function Pass2GradeCard({ message, isPinned, onTogglePin }: Pass2GradeCar
             type="button"
             onClick={() => onTogglePin(message.id)}
             className="inline-flex items-center gap-1 font-semibold transition-colors hover:underline"
-            style={{ color: isPinned ? 'var(--forest)' : 'var(--forest-hover)' }}
+            style={{ color: 'var(--forest-text)' }}
           >
             {isPinned ? (
               <>

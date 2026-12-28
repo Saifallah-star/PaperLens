@@ -13,7 +13,7 @@ function formatStatusBadge(status: BackendConnectionStatus) {
       return {
         label: 'Connected',
         dotColor: 'var(--forest)',
-        textColor: 'var(--forest-dark)',
+        textColor: 'var(--forest-text)',
         bgColor: 'var(--forest-tint)',
       };
     case 'checking':
@@ -27,7 +27,7 @@ function formatStatusBadge(status: BackendConnectionStatus) {
       return {
         label: 'Offline',
         dotColor: 'var(--rust)',
-        textColor: 'var(--rust)',
+        textColor: 'var(--rust-text)',
         bgColor: 'var(--rust-tint)',
       };
     case 'demo':
@@ -153,7 +153,7 @@ export function BackendSettingsModal() {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(46, 34, 25, 0.35)' }}
+      style={{ backgroundColor: 'var(--modal-backdrop)' }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           closeSettingsModal();
@@ -166,7 +166,7 @@ export function BackendSettingsModal() {
         aria-labelledby={titleId}
         className="paperlens-floating-shadow flex max-h-[90vh] w-full max-w-[580px] flex-col overflow-hidden rounded-2xl border"
         style={{
-          backgroundColor: 'var(--surface)',
+          backgroundColor: 'var(--surface-solid)',
           borderColor: 'var(--border)',
           color: 'var(--text)',
         }}
@@ -188,7 +188,7 @@ export function BackendSettingsModal() {
             type="button"
             onClick={closeSettingsModal}
             aria-label="Close Backend Settings"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-black/5"
+            className="pl-hover-surface inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
             style={{ color: 'var(--muted)' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -275,7 +275,7 @@ export function BackendSettingsModal() {
                 <button
                   type="submit"
                   disabled={isLocked || isTesting || settings.demoMode}
-                  className="rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors hover:bg-black/[0.02] disabled:opacity-50"
+                  className="pl-hover-surface rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50"
                   style={{
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--border)',
@@ -311,7 +311,7 @@ export function BackendSettingsModal() {
                 style={{
                   backgroundColor: 'var(--rust-tint)',
                   borderColor: 'var(--rust)',
-                  color: 'var(--rust)',
+                  color: 'var(--rust-text)',
                 }}
               >
                 {activeError}
@@ -346,7 +346,7 @@ export function BackendSettingsModal() {
               onClick={() => setDemoMode(!settings.demoMode)}
               className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50"
               style={{
-                backgroundColor: settings.demoMode ? 'var(--forest)' : 'var(--border)',
+                backgroundColor: settings.demoMode ? 'var(--forest)' : 'var(--switch-off-bg)',
                 borderColor: settings.demoMode ? 'var(--forest-dark)' : 'var(--border)',
               }}
             >
@@ -449,7 +449,7 @@ export function BackendSettingsModal() {
                 onClick={clearLogs}
                 aria-label="Clear log"
                 disabled={settings.recentLogs.length === 0}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors hover:bg-black/5 disabled:opacity-40"
+                className="pl-hover-surface inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-40"
                 style={{ color: 'var(--muted)' }}
               >
                 <Trash2 className="h-3 w-3" aria-hidden="true" />

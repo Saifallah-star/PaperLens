@@ -135,14 +135,14 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
               onClick={() => setActiveTab(tab.id)}
               className="relative py-2.5 text-[12px] font-semibold transition-colors"
               style={{
-                color: active ? 'var(--forest)' : 'var(--muted)',
+                color: active ? 'var(--forest-text)' : 'var(--muted)',
               }}
             >
               {tab.label}
               {active && (
                 <span
                   className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full"
-                  style={{ backgroundColor: 'var(--forest)' }}
+                  style={{ backgroundColor: 'var(--forest-text)' }}
                 />
               )}
             </button>
@@ -179,7 +179,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
                       </span>
                       <span
                         className="text-[10px] font-medium"
-                        style={{ color: idx === 0 ? 'var(--forest)' : 'var(--muted)' }}
+                        style={{ color: idx === 0 ? 'var(--forest-text)' : 'var(--muted)' }}
                       >
                         {idx === 0 ? 'Primary' : 'Quiz'}
                       </span>
@@ -276,7 +276,7 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
                 color: 'var(--text)',
               }}
             >
-              <FileText className="h-4 w-4" style={{ color: 'var(--forest)' }} aria-hidden="true" />
+              <FileText className="h-4 w-4" style={{ color: 'var(--forest-text)' }} aria-hidden="true" />
               Export Markdown (.md)
             </button>
             <button
@@ -328,7 +328,8 @@ export function RightDrawerShell({ onSelectSection }: RightDrawerShellProps = {}
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
       <div
-        className="animate-fade-in fixed inset-0 bg-black/25 backdrop-blur-[2px]"
+        className="animate-fade-in fixed inset-0 backdrop-blur-[2px]"
+        style={{ backgroundColor: 'var(--modal-backdrop)' }}
         aria-hidden="true"
         onClick={() => setRightDrawerOpen(false)}
       />

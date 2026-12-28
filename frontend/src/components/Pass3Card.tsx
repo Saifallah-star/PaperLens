@@ -52,7 +52,7 @@ export function Pass3Card({ message }: Pass3CardProps) {
                     className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
                     style={{
                       backgroundColor: verified ? 'var(--forest-tint)' : 'var(--amber-tint)',
-                      color: verified ? 'var(--forest)' : '#8E6215',
+                      color: verified ? 'var(--forest-text)' : 'var(--amber-text)',
                     }}
                   >
                     {verified ? 'Verified' : 'Unverified'}

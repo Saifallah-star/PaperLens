@@ -38,7 +38,8 @@ export function PaperLibraryModal({ open, onClose }: PaperLibraryModalProps) {
 
   return (
     <div
-      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#282d2a73] p-4 backdrop-blur-[2px]"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[2px]"
+      style={{ backgroundColor: 'var(--modal-backdrop)' }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -49,10 +50,11 @@ export function PaperLibraryModal({ open, onClose }: PaperLibraryModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="paper-library-title"
-        className="animate-modal-in w-full max-w-[640px] rounded-2xl border p-6 shadow-[0px_20px_50px_0px_#282d2a24] outline-none"
+        className="animate-modal-in w-full max-w-[640px] rounded-2xl border p-6 outline-none"
         style={{
-          backgroundColor: 'var(--surface)',
+          backgroundColor: 'var(--surface-solid)',
           borderColor: 'var(--border)',
+          boxShadow: 'var(--shadow-modal)',
           color: 'var(--text)',
         }}
       >

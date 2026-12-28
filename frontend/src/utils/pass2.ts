@@ -6,6 +6,7 @@ export interface Pass2GradeVerdict {
   state: Pass2GradeState;
   label: string;
   colorVar: string;
+  textColorVar: string;
   tintVar: string;
   autoPinEligible: boolean;
   pinMuted: boolean;
@@ -33,6 +34,7 @@ export function getPass2GradeVerdict(
       state: 'distorted',
       label: 'Distortion Detected',
       colorVar: 'var(--rust)',
+      textColorVar: 'var(--rust-text)',
       tintVar: 'var(--rust-tint)',
       autoPinEligible: false,
       pinMuted: true,
@@ -44,6 +46,7 @@ export function getPass2GradeVerdict(
       state: 'accurate',
       label: 'Accurate',
       colorVar: 'var(--forest)',
+      textColorVar: 'var(--forest-text)',
       tintVar: 'var(--forest-tint)',
       autoPinEligible: true,
       pinMuted: false,
@@ -55,6 +58,7 @@ export function getPass2GradeVerdict(
       state: 'partial',
       label: 'Partially Accurate',
       colorVar: 'var(--amber)',
+      textColorVar: 'var(--amber-text)',
       tintVar: 'var(--amber-tint)',
       autoPinEligible: false,
       pinMuted: false,
@@ -65,6 +69,7 @@ export function getPass2GradeVerdict(
     state: 'incomplete',
     label: 'Incomplete',
     colorVar: 'var(--rust)',
+    textColorVar: 'var(--rust-text)',
     tintVar: 'var(--rust-tint)',
     autoPinEligible: false,
     pinMuted: false,

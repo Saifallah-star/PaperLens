@@ -85,7 +85,7 @@ export function ExportDropdown({ notebook }: ExportDropdownProps) {
         style={{
           backgroundColor: open ? 'var(--forest-tint)' : 'var(--surface)',
           borderColor: open ? 'var(--forest)' : 'var(--border)',
-          color: open ? 'var(--forest-dark)' : 'var(--text)',
+          color: open ? 'var(--forest-text)' : 'var(--text)',
         }}
       >
         <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -103,7 +103,7 @@ export function ExportDropdown({ notebook }: ExportDropdownProps) {
           aria-label="Export study notebook format"
           className="paperlens-floating-shadow absolute right-0 top-full z-40 mt-1.5 w-52 rounded-xl border p-1"
           style={{
-            backgroundColor: 'var(--surface)',
+            backgroundColor: 'var(--surface-solid)',
             borderColor: 'var(--border)',
             color: 'var(--text)',
           }}
@@ -117,7 +117,7 @@ export function ExportDropdown({ notebook }: ExportDropdownProps) {
           >
             <FileText
               className="h-3.5 w-3.5 shrink-0"
-              style={{ color: 'var(--forest)' }}
+              style={{ color: 'var(--forest-text)' }}
               aria-hidden="true"
             />
             <span>Export Markdown (.md)</span>
